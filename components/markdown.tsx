@@ -6,12 +6,13 @@ import { Copy, Check } from 'lucide-react';
 import { copyText } from '@/lib/clipboard';
 import { useLanguage } from './language';
 import { traditionalMarkdown } from '@/lib/traditional';
+import { GlassButton } from './glass-controls';
 function CodeBlock({ children }: any) {
   const { t } = useLanguage();
   const [copied, setCopied] = useState(false);
   return (
     <div className="code-wrap">
-      <button
+      <GlassButton className="glass-icon"
         aria-label={t('复制代码')}
         onClick={async (e) => {
           const code =
@@ -27,7 +28,7 @@ function CodeBlock({ children }: any) {
         }}
       >
         {copied ? <Check size={15} /> : <Copy size={15} />}
-      </button>
+      </GlassButton>
       <pre>{children}</pre>
     </div>
   );

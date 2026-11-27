@@ -9,13 +9,15 @@ Markdown and YAML for content, Giscus Discussions for comments, and OpenCC for l
 
 ## Architecture
 
-Markdown / JSON → build-time validation and content snapshot → Workers page routes → React + Coral.
+Markdown / JSON → build-time validation and content snapshot → Workers page routes → React + Liquid Glass.
 
 - `app/`: home, journal, archives, tags, explore, friends, and about pages.
-- `components/`: UI and interactions; `app/coral/`: styles and design tokens.
+- `components/`: UI and interactions; `app/glass/`: styles and design tokens.
 - `content/posts/`: articles, including the unpublished [template](content/posts/template.md); `content/about.*.md`: about pages; `content/profile.json`: author information.
 - `content/friends.json`: friend links; `public/`: static assets.
 - `lib/`: content loading, localization, and shared logic.
+
+The WebGL controls use [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass), vendored at `dbccc1343bc6352bcb74b0c6a74eaa454a6cc23f` under its MIT license.
 
 
 ## Friend Links

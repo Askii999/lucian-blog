@@ -1,5 +1,5 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "categories": {"correctness": "error"},
-  "ignorePatterns": ["dist/**", "node_modules/**", ".next/**", ".vinext/**", "release/**", "next-env.d.ts"]
+  "ignorePatterns": ["dist/**", "node_modules/**", ".next/**", ".vinext/**", "release/**", "next-env.d.ts", "components/vendor/liquid-glass/**"]
 }
