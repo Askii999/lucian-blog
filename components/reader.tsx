@@ -25,7 +25,7 @@ export function Reader({post:source,giscus}:{post:Post;giscus:GiscusConfig|null}
   catch{setShareStatus('failed');}
  }
  return <div className="container note-reader">
-  <header className="note-title"><h1>{post.title}</h1>
+  <header className="note-title"><h1 className="text-center">{post.title}</h1>
    <div className="note-meta"><div className="note-meta-summary"><time className="num" dateTime={post.date}>{post.date.replaceAll('-','.')}</time><span><span className="num">{readingMinutes(post.content)}</span> {en?'min read':'分钟阅读'}</span></div>
    <div className="note-meta-tags">{source.tags.map(tag=><a className="glass-control" key={tag} href={'/tags?tag='+encodeURIComponent(tag.replace(/^#+\s*/, '').trim())}>{tag.replace(/^#+\s*/, '')}</a>)}</div></div>
   </header>

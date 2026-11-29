@@ -17,7 +17,8 @@ Markdown / JSON → build-time validation and content snapshot → Workers page 
 - `content/friends.json`: friend links; `public/`: static assets.
 - `lib/`: content loading, localization, and shared logic.
 
-The WebGL controls use [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass), vendored at `dbccc1343bc6352bcb74b0c6a74eaa454a6cc23f` under its MIT license.
+The glass controls and search use the [Liquid Glass UI registry](https://liquidglass.onemorethink.dev/) under its MIT license.
+The appearance toggle adapts [Bencho's MIT Liquid Toggle](https://github.com/cabralorenzo/bencho/tree/2702ce8f983519794a9268bb61abd8c282b66fa7/blocks/liq-toggle).
 
 
 ## Friend Links
@@ -28,4 +29,4 @@ Append an entry to [`content/friends.json`](content/friends.json) and open a pul
 
 Code: MIT. Original writing: CC BY-NC-SA 4.0. See [LICENSE](LICENSE).
 
-Articles have one source in `content/posts/`, written in Chinese, English, or both. Interface language changes navigation and controls; article text stays as written.
+Articles have one source in `content/posts/`, written in Chinese, English, or both. The interface is in English and the About page is in Chinese.

@@ -32,4 +32,4 @@ export function readingMinutes(content: string) {
   );
 }
 
-export type Friend={name:string;avatar:string;link:string;desc:string};
+export type Friend={name:string;avatar:string;link:string;desc:string;email?:string};

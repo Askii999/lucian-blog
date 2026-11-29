@@ -18,6 +18,9 @@ test('four-field friends support remote avatars and reject invalid or duplicate 
  const content=join(root,'content'),pub=join(root,'public');mkdirSync(content);mkdirSync(join(pub,'images/friends'),{recursive:true});writeFileSync(join(pub,'images/friends/example.png'),Buffer.from([137,80,78,71,13,10,26,10]));
  const entry={name:'Example',avatar:'https://example.com/avatar.png',link:'https://example.com/',desc:'A site'};const path=join(content,'friends.json');
  const save=value=>writeFileSync(path,JSON.stringify(value));save([entry]);const loaded=loadFriends(content,pub);assert.deepEqual(loaded[0],entry);
+ const withEmail={...entry,email:'hi+blog@example.com'};
+ save([withEmail]);assert.deepEqual(loadFriends(content,pub)[0],withEmail);
+ save([{...entry,email:'hi@example.com?bcc=other@example.com'}]);assert.throws(()=>loadFriends(content,pub),/Invalid friend email/);
  save([{...entry,avatar:'/images/friends/example.png'}]);assert.equal(loadFriends(content,pub).length,1);
  save([{...entry,link:'javascript:alert(1)'}]);assert.throws(()=>loadFriends(content,pub));
  save([{...entry,avatar:'javascript:alert(1)'}]);assert.throws(()=>loadFriends(content,pub));

@@ -25,7 +25,7 @@
 //   data-glass-traveling  — paint the selected label as unselected, so it reads under clear glass
 // Without WebGL2 or with reduced motion the highlight simply jumps. COPY VERBATIM. MIT.
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 
 import { drawAround } from './dom-snapshot'
 import { GlassStyles } from './glass-layer'
@@ -137,13 +137,21 @@ function paintOptions(back: CanvasRenderingContext2D, front: CanvasRenderingCont
   walk(root)
 }
 
+export type GlassLensGesture = {
+  begin: () => void
+  move: (center: number) => void
+  end: () => void
+}
+
 export type GlassLensProps = {
   /** The selected value (any change slides the lens). `null` = nothing selected. */
   value: string | number | null
   disabled?: boolean
+  /** Supply a gesture driver when a navigation rail owns pointer capture and route changes. */
+  gestureRef?: RefObject<GlassLensGesture | null>
 }
 
-export function GlassLens({ value, disabled = false }: GlassLensProps) {
+export function GlassLens({ value, disabled = false, gestureRef }: GlassLensProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const syncRef = useRef<((slide: boolean) => void) | null>(null)
 
@@ -159,6 +167,7 @@ export function GlassLens({ value, disabled = false }: GlassLensProps) {
     let active = false
     let pressed = false
     let dragX: number | null = null
+    let paintKey = ''
     let color: Rgb = [0, 0, 0]
     let surface: Rgb = [1, 1, 1]
     let selectedColor = 'white'
@@ -178,15 +187,16 @@ export function GlassLens({ value, disabled = false }: GlassLensProps) {
       mx.v = my.v = mw.v = mh.v = mr.v = 0
     }
     const options = () =>
-      [...root.querySelectorAll<HTMLElement>('[role="radio"], [role="tab"]')].map((el) => {
+      [...root.querySelectorAll<HTMLElement>('[role="radio"], [role="tab"], [data-glass-option]')].map((el) => {
         const a = root.getBoundingClientRect()
         const b = el.getBoundingClientRect()
         return { el, x: b.left - a.left + b.width / 2, y: b.top - a.top + b.height / 2, w: b.width, h: b.height }
       })
-    const nearest = (x: number, y: number) => {
+    let dragBoxes: ReturnType<typeof options> | null = null
+    const nearest = (x: number, y: number, all = options()) => {
       let best: ReturnType<typeof options>[number] | null = null
       let d = Infinity
-      for (const o of options()) {
+      for (const o of all) {
         const dd = Math.abs(o.x - x) + Math.abs(o.y - y) * 4
         if (dd < d) {
           d = dd
@@ -226,8 +236,8 @@ export function GlassLens({ value, disabled = false }: GlassLensProps) {
         }
         let goal: Box = target
         if (dragX !== null) {
-          const all = options()
-          const near = nearest(dragX, my.x)
+          const all = dragBoxes ?? options()
+          const near = nearest(dragX, my.x, all)
           if (near && all.length) {
             const xs = all.map((o) => o.x)
             goal = { x: clamp(dragX, Math.min(...xs), Math.max(...xs)), y: near.y, w: near.w, h: near.h, r: target.r }
@@ -294,9 +304,15 @@ export function GlassLens({ value, disabled = false }: GlassLensProps) {
           edgeClear: 0,
           refraction: {
             paint: (back, front) => {
+              // On the navigation rail the labels stay put as the lens moves. Upload their
+              // texture once per size or theme instead of re-reading layout on every frame.
+              const key = `${back.canvas.width}:${back.canvas.height}:${padTop}:${document.documentElement.dataset.theme}`
+              if (gestureRef && paintKey === key) return false
+              paintKey = key
               back.translate(padX, padTop)
               front.translate(padX, padTop)
               paintOptions(back, front, root, selectedColor, () => {
+                paintKey = ''
                 view.dirty = true
                 engine.wake()
               })
@@ -315,7 +331,7 @@ export function GlassLens({ value, disabled = false }: GlassLensProps) {
             height: tall,
             paint: (around, reach) => {
               drawAround(around, document.body, { left: box.left - padX, top: box.top - padTop, width: root.offsetWidth + 2 * padX, height: root.offsetHeight + padTop + padBottom }, reach, {
-                skip: (el) => el === canvas || el.hasAttribute('data-glass-skip'),
+                skip: (el) => el === canvas || el.hasAttribute('data-glass-skip') || (!!gestureRef && el.classList.contains('storm-light')),
                 onStale: () => {
                   view.dirty = true
                   engine.wake()
@@ -336,6 +352,7 @@ export function GlassLens({ value, disabled = false }: GlassLensProps) {
       lost: () => {
         pressed = false
         dragX = null
+        dragBoxes = null
         stop()
       },
     }
@@ -361,6 +378,7 @@ export function GlassLens({ value, disabled = false }: GlassLensProps) {
       return { x: b.left - a.left + w / 2, y: b.top - a.top + h / 2, w, h, r: r >= Math.min(w, h) / 2 - 0.5 ? null : r }
     }
     const sync = (slide: boolean) => {
+      paintKey = ''
       const keepColor = selectedColor
       const old = target
       const next = measure()
@@ -385,6 +403,28 @@ export function GlassLens({ value, disabled = false }: GlassLensProps) {
     }
     syncRef.current = sync
     sync(false)
+
+    if (gestureRef) gestureRef.current = {
+      begin() {
+        if (!target || !view.visible || reduced.matches) return
+        dragBoxes = options()
+        paintKey = ''
+        pressed = true
+        start()
+        engine.wake()
+      },
+      move(center) {
+        if (!pressed) return
+        dragX = center
+        engine.wake()
+      },
+      end() {
+        pressed = false
+        dragX = null
+        dragBoxes = null
+        engine.wake()
+      },
+    }
 
     // Press, drag, release. The pointer is not captured: a tap still clicks the option.
     let downX = 0
@@ -424,7 +464,7 @@ export function GlassLens({ value, disabled = false }: GlassLensProps) {
       addEventListener('pointercancel', onUp)
       engine.wake()
     }
-    root.addEventListener('pointerdown', onDown)
+    if (!gestureRef) root.addEventListener('pointerdown', onDown)
     const touchAction = root.style.touchAction
     root.style.touchAction = 'pan-y'
     const io = new IntersectionObserver(([entry]) => {
@@ -448,10 +488,11 @@ export function GlassLens({ value, disabled = false }: GlassLensProps) {
       removeEventListener('pointercancel', onUp)
       root.style.touchAction = touchAction
       syncRef.current = null
+      if (gestureRef) gestureRef.current = null
       delete root.dataset.glassMoving
       delete root.dataset.glassTraveling
     }
-  }, [disabled])
+  }, [disabled, gestureRef])
 
   useEffect(() => {
     syncRef.current?.(true)
@@ -462,6 +503,7 @@ export function GlassLens({ value, disabled = false }: GlassLensProps) {
       <GlassStyles />
       <canvas
         ref={canvasRef}
+        data-glass-lens=""
         aria-hidden
         style={{ position: 'absolute', zIndex: 30, maxWidth: 'none', pointerEvents: 'none', width: 0, height: 0 }}
       />
