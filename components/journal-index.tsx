@@ -25,7 +25,7 @@ export function TagIndex({posts,selectedTag=''}:{posts:Post[];selectedTag?:strin
  const matching=selected?posts.filter(post=>post.tags.some(tag=>cleanTag(tag)===selected)):[];
  return <section className="notes-page tags-page" aria-labelledby="tags-title">
   <header className="reading-heading"><h1 id="tags-title">{en?'Tags':'标签'}</h1></header>
-  <nav className="tag-cloud" aria-label={en?'All article tags':'所有文章标签'}>{tags.map(tag=><a key={tag.name} href={'/tags?tag='+encodeURIComponent(tag.name)} aria-current={selected===tag.name?'page':undefined}><span>{tag.name}</span><span className="tag-frequency num" aria-label={tag.count+(en?' notes':' 篇手记')}>{tag.count}</span></a>)}</nav>
+  <nav className="tag-cloud" aria-label={en?'All article tags':'所有文章标签'}>{tags.map(tag=><a className="glass-control" key={tag.name} href={'/tags?tag='+encodeURIComponent(tag.name)} aria-current={selected===tag.name?'page':undefined}><span>{tag.name}</span><span className="tag-frequency num" aria-label={tag.count+(en?' notes':' 篇手记')}>{tag.count}</span></a>)}</nav>
   {!tags.length&&<p className="notes-empty">{en?'No tags yet.':'还没有标签。'}</p>}
   {selected&&<section className="tag-results" aria-labelledby="tag-results-heading"><header><h2 id="tag-results-heading">{selected}</h2><a href="/tags">{en?'All tags':'全部标签'}</a></header><div className="notes-list">{matching.map(post=><ArticleRow key={post.slug} post={post}/>)}{!matching.length&&<p className="notes-empty">{en?'No articles found.':'没有找到文章。'}</p>}</div></section>}
  </section>;

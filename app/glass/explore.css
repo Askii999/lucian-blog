@@ -1,0 +1,16 @@
+.explore-experiments { margin-top: clamp(24px, 5vw, 52px); }
+.explore-experiments h2 { font-size: clamp(1.65rem,4vw,2.65rem); font-weight: 600; letter-spacing: -.055em; }
+.experiment-sculptures { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 17px; margin-top: 22px; }
+.experiment-sculpture { overflow: hidden; border: 1px solid var(--line); border-radius: 24px; padding: 14px; background: var(--panel); box-shadow: inset 0 1px 0 var(--rim); }
+.experiment-block-art { display: block; background: radial-gradient(ellipse at 50% 80%, var(--selection), transparent 72%); border-radius: 15px; }
+.wire-art { width: 100%; fill: color-mix(in srgb, var(--selection) 70%, var(--paper)); stroke: var(--ink); stroke-width: .8px; }
+.wire-seam { fill: none; opacity: .45; }
+.module-light { fill: var(--ink); }
+.experiment-sculpture figcaption { display: grid; gap: 4px; padding: 7px 2px 2px; }
+.experiment-sculpture figcaption span:first-child { font-weight: 600; }
+.experiment-sculpture figcaption span:last-child { color: var(--quiet); font-size: .85rem; }
+
+@media (max-width: 670px) {
+  .experiment-sculptures { grid-template-columns: minmax(0,1fr); }
+  .experiment-sculpture { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0,1fr); align-items: center; gap: 15px; }
+}

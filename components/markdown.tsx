@@ -1,17 +1,18 @@
 'use client';
-import { useState } from 'react';
-import ReactMarkdown from 'react-markdown';
+import { Children, isValidElement, useState, type ReactNode } from 'react';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Copy, Check } from 'lucide-react';
 import { copyText } from '@/lib/clipboard';
 import { useLanguage } from './language';
 import { traditionalMarkdown } from '@/lib/traditional';
+import { GlassButton } from './glass-controls';
 function CodeBlock({ children }: any) {
   const { t } = useLanguage();
   const [copied, setCopied] = useState(false);
   return (
     <div className="code-wrap">
-      <button
+      <GlassButton className="glass-icon"
         aria-label={t('复制代码')}
         onClick={async (e) => {
           const code =
@@ -27,7 +28,7 @@ function CodeBlock({ children }: any) {
         }}
       >
         {copied ? <Check size={15} /> : <Copy size={15} />}
-      </button>
+      </GlassButton>
       <pre>{children}</pre>
     </div>
   );
@@ -41,6 +42,21 @@ export function headingId(text: string) {
       .replace(/[^\p{L}\p{N}]+/gu, '-')
   );
 }
+
+function headingText(children: ReactNode): string {
+  return Children.toArray(children).map(child => {
+    if (isValidElement<{ children?: ReactNode }>(child)) return headingText(child.props.children);
+    return typeof child === 'string' || typeof child === 'number' ? String(child) : '';
+  }).join('');
+}
+
+const markdownHeadings: Components = {};
+for (const Heading of ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const) {
+  markdownHeadings[Heading] = ({ children }) => {
+    return <Heading id={headingId(headingText(children))}>{children}</Heading>;
+  };
+}
+
 export function Markdown({ content, preserveSource=false }: { content: string; preserveSource?:boolean }) {
   const { language } = useLanguage();
   return (
@@ -48,12 +64,7 @@ export function Markdown({ content, preserveSource=false }: { content: string; p
       <ReactMarkdown
         remarkPlugins={!preserveSource && language === 'zh-Hant' ? [remarkGfm, traditionalMarkdown] : [remarkGfm]}
         components={{
-          h2: ({ children }) => (
-            <h2 id={headingId(String(children))}>{children}</h2>
-          ),
-          h3: ({ children }) => (
-            <h3 id={headingId(String(children))}>{children}</h3>
-          ),
+          ...markdownHeadings,
           pre: CodeBlock,
           a: ({ href, children }) => (
             <a
