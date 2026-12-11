@@ -1,6 +1,7 @@
 'use client';
 import {createContext,useContext,useEffect,useState} from 'react';
-const MotionContext = createContext({ enabled: true, toggle: () => {} });
+const MotionContext = createContext({ enabled: true });
+export const HeadingReady = createContext(true);
 export function MotionProvider({ children }: { children: React.ReactNode }) {
   const [enabled, setEnabled] = useState(true);
   useEffect(() => {
@@ -19,16 +20,8 @@ export function MotionProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.documentElement.dataset.motion = enabled ? 'on' : 'off';
   }, [enabled]);
-  function toggle() {
-    setEnabled((v) => {
-      try {
-        localStorage.setItem('still-motion', !v ? 'on' : 'off');
-      } catch {}
-      return !v;
-    });
-  }
   return (
-    <MotionContext.Provider value={{ enabled, toggle }}>
+    <MotionContext.Provider value={{ enabled }}>
       {children}
     </MotionContext.Provider>
   );

@@ -14,9 +14,9 @@ void main() {
 `;
 
 export const wallVertex = `
-uniform float uTime; uniform float uSwirl;
+attribute vec3 bandColor;
+uniform float uTime; uniform float uSwirl; uniform float uRadius;
 uniform float uFocalPixels; uniform float uMaxPointPixels;
-uniform vec3 uViolet; uniform vec3 uBlue; uniform vec3 uCyan;
 uniform vec2 uPointer; uniform float uAspect; uniform float uActivity;
 varying float vOpacity; varying float vPointSize; varying vec3 vColor;
 
@@ -59,25 +59,21 @@ void main() {
   float theta = angle + axial * 0.13 + uSwirl * (0.77 * coarse + 0.23 * sin(ripple));
   float seam = axial * 0.9 - theta * 1.05 + uTime * 0.4 + 0.76 * coarse;
   float ridge = smoothstep(0.28, 1.0, 0.5 + 0.5 * cos(seam));
-  float radius = 1.95 + mix(0.55, 1.0, spread) * (0.23 * coarse + 0.09 * detail + 0.11 * sin(ripple + coarse));
-  radius += 0.12 * throat * sin(seam);
-  radius += (fract(seed * 97.83) - 0.5) * mix(0.18, 0.36, spread);
-  axial += (fract(seed * 137.57) - 0.5) * 0.34 + 0.28 * detail;
+  float radius = uRadius + mix(0.55, 1.0, spread) * (0.18 * coarse + 0.06 * detail + 0.075 * sin(ripple + coarse));
+  radius += 0.07 * throat * sin(seam);
+  radius += (fract(seed * 97.83) - 0.5) * mix(0.18, 0.34, spread);
+  axial += (fract(seed * 137.57) - 0.5) * 0.24 + 0.17 * detail;
   vec4 mvPosition = modelViewMatrix * vec4(radius * sin(theta), -radius * cos(theta), axial, 1.0);
 
-  float hue = sin(theta + axial * 0.024 + uTime * 0.053 + 0.22) + 0.36 * detail + 0.54 * (seed - 0.5);
-  vec3 palette = mix(uViolet, uBlue, smoothstep(-0.77, 0.1, hue));
-  palette = mix(palette, uCyan, smoothstep(-0.13, 0.74, hue));
-  vec3 glintColor = mix(vec3(0.88, 0.53, 1.0), vec3(0.99, 1.0, 1.0), smoothstep(-0.57, 0.51, hue));
-  float glint = clamp(throat * ridge * mix(0.36, 1.25, seed), 0.0, 1.0);
-  vColor = mix(palette * mix(0.89, 1.0, seed), glintColor, glint);
+  float glint = 0.36 * throat * ridge * seed;
+  vColor = mix(bandColor * mix(0.86, 1.0, seed), vec3(0.93, 0.97, 1.0), glint);
 
   float distance = -mvPosition.z;
-  float worldSize = mix(0.009, 0.022, fract(seed * 53.43)) * (1.0 + throat * (0.19 + 0.35 * ridge));
+  float worldSize = mix(0.008, 0.023, fract(seed * 53.43)) * (1.0 + 0.18 * throat);
   float projectedSize = uFocalPixels * worldSize / max(distance, 0.1);
   vPointSize = clamp(projectedSize, 1.0, uMaxPointPixels);
   float subpixelCoverage = pow(min(1.0, projectedSize / vPointSize), 0.9);
-  vOpacity = mix(0.86, 1.0, seed) * subpixelCoverage * smoothstep(0.18, 0.65, distance);
+  vOpacity = mix(0.66, 0.96, seed) * subpixelCoverage * smoothstep(0.18, 0.85, distance);
   gl_PointSize = vPointSize;
 
   vec4 clip = projectionMatrix * mvPosition;
@@ -106,31 +102,26 @@ void main() {
 `;
 
 export const moteVertex = `
-attribute float size; attribute float seed; uniform float uTime; uniform vec2 uRes;
-varying float vA; varying float vSeed;
-vec3 warp(vec3 p, float t){ float c=0.9,a=1.9,b=0.02,s=0.05; p*=2.;
-  p.x+=c*sin(s*t+a*p.y)+t*b; p.y+=c*cos(s*t+a*p.x); p.y+=c*sin(s*t+a*p.z)+t*b;
-  p.z+=c*cos(s*t+a*p.y); p.z+=c*sin(s*t+a*p.x)+t*b; p.x+=c*cos(s*t+a*p.z);
-  return cos(p+vec3(1,2,4)); }
-void main(){
-  vec3 v = position*4.0 + warp(position, uTime)*1.2;
-  vec4 mv = modelViewMatrix * vec4(v, 1.0);
-  float r = length(v); float farF = 1.0 - smoothstep(5.0, 6.5, r); float nearF = smoothstep(0.0, 0.5, -mv.z);
-  vA = farF * nearF;
+uniform float uTime; uniform float uPixelRatio; uniform vec2 uPointer;
+varying float vSeed;
+void main() {
+  float seed = position.z;
+  vec2 drift = vec2(0.018 * sin(uTime * 0.41 + seed * 17.0), 0.024 * cos(uTime * 0.34 + seed * 11.0));
+  vec2 point = fract(position.xy + drift + vec2(uPointer.x, -uPointer.y) * 0.008);
+  gl_Position = vec4(point.x * 2.0 - 1.0, 1.0 - point.y * 2.0, 0.0, 1.0);
+  gl_PointSize = max(1.0, (1.15 + 1.7 * seed) * uPixelRatio);
   vSeed = seed;
-  gl_PointSize = clamp(size * uRes.y / 900.0 / -mv.z, 1.0, 10.0);
-  gl_Position = projectionMatrix * mv;
 }
 `;
 
 export const moteFragment = `
-uniform vec3 uColor;
-varying float vA; varying float vSeed;
+uniform vec3 uColor; uniform float uAppear;
+varying float vSeed;
 void main() {
   float radius = length(gl_PointCoord - 0.5);
   if (radius > 0.5) discard;
   float coverage = 1.0 - smoothstep(0.22, 0.5, radius);
-  vec3 color = mix(vec3(0.36, 0.28, 0.91), uColor, vSeed);
-  gl_FragColor = vec4(color, coverage * vA * 0.43);
+  vec3 color = mix(vec3(0.61, 0.50, 0.94), uColor, smoothstep(0.42, 0.66, vSeed));
+  gl_FragColor = vec4(color, coverage * (0.27 + 0.45 * vSeed) * uAppear);
 }
 `;

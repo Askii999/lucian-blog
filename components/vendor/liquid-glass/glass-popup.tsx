@@ -57,7 +57,7 @@
 // Without WebGL2 the surface is a plain frosted panel and the anchor keeps its CSS look.
 // COPY VERBATIM. MIT — https://github.com/bilalgursen/liquid-glass
 
-import { Children, createContext, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
+import { createContext, useEffect, useMemo, useRef } from 'react'
 
 import { drawAround, drawDom } from './dom-snapshot'
 import { GLOW, GLOW_SMALL, GOOEY, HANDED_ON, MENU, MORPH, MORPH_GLOW, MORPH_GLOW_SMALL, SPRINGS, clamp, getGlassEngine, lerp, rgbCss, smooth, stepSpring, surfaceColorOf, type GlassEngine, type GlassLens, type GlassView, type Rgb, type Spring } from './engine'
@@ -1521,25 +1521,6 @@ export type GlassPopupOpening = 'stretch' | 'morph' | 'grow'
  */
 export type GlassPopupFrom = 'top' | 'bottom'
 
-/**
- * Classes that centre a popup over its control, whatever the control's height: UI SDK keeps that
- * height on the content (`--anchor-height`), so it is pulled back by half of it and then by half
- * of its own height. Always with a transform: UI SDK places the box as if it had none, while a
- * margin it would take for its own error and undo the moment the control moves (a hover's swell).
- */
-export const OVER_CENTER =
-  '[position-try-fallbacks:none]! data-[side=bottom]:-translate-y-1/2 data-[side=top]:translate-y-1/2 data-[side=bottom]:[transform:translateY(calc(var(--anchor-height)*-0.5))] data-[side=top]:[transform:translateY(calc(var(--anchor-height)*0.5))]'
-
-/**
- * The popup a control inside may anchor: GlassDropdownMenu provides it, and a GlassButtonGroup
- * under it becomes the anchor, so the menu swells out of the whole group.
- */
-/**
- * And classes that lay a popup edge on edge with its control, growing away from it: pulled back
- * by the control's whole height, from whichever side it landed on.
- */
-export const OVER_EDGE = 'data-[side=bottom]:[transform:translateY(calc(var(--anchor-height)*-1))] data-[side=top]:[transform:translateY(var(--anchor-height))]'
-
 export const GlassPopupContext = createContext<GlassPopup | null>(null)
 
 const canvasStyle = { position: 'absolute', zIndex: -1, maxWidth: 'none', pointerEvents: 'none', width: 0, height: 0 } as const
@@ -1574,29 +1555,6 @@ export function GlassPopupAnchor({ popup }: { popup: GlassPopup }) {
   )
 }
 
-/**
- * The label of a morphing control, coming back letter by letter the moment the surface is back in,
- * with the control's swell. `delay` (seconds) starts it that much later. Read aloud as one string.
- */
-export function GlassPopupText({ children, delay = 0, className }: { children: string; delay?: number; className?: string }) {
-  return (
-    <span className={className}>
-      <span className="sr-only">{children}</span>
-      <span aria-hidden style={{ '--glass-at': `${delay}s` } as CSSProperties}>
-        {Array.from(children, (char, i) => (
-          <span key={i} data-glass-char="" style={{ '--glass-c': i } as CSSProperties}>
-            {char}
-          </span>
-        ))}
-      </span>
-    </span>
-  )
-}
-
-/** A control's children, each plain text among them in GlassPopupText: its label comes back letter by letter. */
-export const spellLabel = (children: ReactNode) => Children.map(children, (child) => (typeof child === 'string' && child.trim() ? <GlassPopupText>{child}</GlassPopupText> : child))
-
-/** One gooey popup: hand the result to its GlassPopupAnchor and GlassPopupSurface. `matchWidth` keeps the surface as wide as the anchor; `opening` picks the motion (see GlassPopupOpening) and `from` the way a morphing surface comes in (see GlassPopupFrom). */
 export function useGlassPopup({ matchWidth = false, opening = 'stretch', from = 'top' }: { matchWidth?: boolean; opening?: GlassPopupOpening; from?: GlassPopupFrom } = {}): GlassPopup {
   return useMemo(() => createMorph(matchWidth, opening, from), [matchWidth, opening, from])
 }

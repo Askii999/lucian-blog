@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { mountGradient } from '@/lib/storm-light.mjs';
 import { useMotion } from './atmosphere';
 
 const sky = {
@@ -39,20 +38,26 @@ export function StormLight({ active = true }: { active?: boolean }) {
     const field = host.current;
     if (!field || !active) return;
     const root = document.documentElement;
-    let recipe: typeof stormLight | undefined;
+    let disposed = false;
+    let observer: MutationObserver | undefined;
     let stop: (() => void) | undefined;
-    function sync() {
-      const next = root.dataset.theme === 'dark' ? inkSky : stormLight;
-      if (next === recipe || !field) return;
-      stop?.();
-      recipe = next;
-      stop = mountGradient(field, { ...next, animated: enabled });
-    }
-    const observer = new MutationObserver(sync);
-    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-    sync();
+    import('@/lib/storm-light.mjs').then(({ mountGradient }) => {
+      if (disposed) return;
+      let recipe: typeof stormLight | undefined;
+      const sync = () => {
+        const next = root.dataset.theme === 'dark' ? inkSky : stormLight;
+        if (next === recipe) return;
+        stop?.();
+        recipe = next;
+        stop = mountGradient(field, { ...next, animated: enabled });
+      };
+      observer = new MutationObserver(sync);
+      observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+      sync();
+    }).catch(() => {});
     return () => {
-      observer.disconnect();
+      disposed = true;
+      observer?.disconnect();
       stop?.();
     };
   }, [active, enabled]);

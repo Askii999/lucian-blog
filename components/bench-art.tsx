@@ -4,41 +4,107 @@ import {panelHeight,panelGeometry,PANEL_COUNT} from '@/lib/bench-panels';
 import {useMotion} from './atmosphere';
 
 // Independent geometry; motion model informed by Linear's public Benefits component.
-export function BenchArt({kind}:{kind:string}) {
- const ref=useRef<SVGSVGElement>(null);
- const {enabled}=useMotion();
- useEffect(()=>{
-  const svg=ref.current;if(!svg||!enabled)return;
-  const groups=Array.from(svg.querySelectorAll<SVGGElement>('.wire-piece'));
-  let mouseX=Infinity, selected=-1, raf=0,last=0,visible=false;
-  const positions=groups.map(()=>0), velocities=groups.map(()=>0);
-  const move=(e:PointerEvent)=>{if(e.pointerType==='touch')return;const b=svg.getBoundingClientRect();mouseX=(e.clientX-b.left)/b.width*320;selected=Math.max(0,Math.min(4,Math.floor((e.clientY-b.top)/b.height*5)));};
-  const leave=()=>{mouseX=Infinity;selected=-1;};
-  const draw=(time:number)=>{
-   raf=requestAnimationFrame(draw);const dt=Math.min((time-last)/1000||.016,.025);last=time;
-   groups.forEach((g,i)=>{
-    let target=0;
-    if(kind==='reading')target=selected<0?0:(i>=4-selected?(i-(4-selected)+1)*8:0);
-    if(kind==='markdown')target=Number.isFinite(mouseX)?Math.max(0,1-Math.abs(mouseX-(75+i*52))/100)*12:0;
-    const panelIndex=Number(g.dataset.panelIndex);
-    if(kind==='palette'){
-     const peak=Math.max(0,Math.min(PANEL_COUNT-1,Math.round((mouseX-94)/9)));
-     target=Number.isFinite(mouseX)?panelHeight(panelIndex,peak)-panelHeight(panelIndex):0;
+export function BenchArt({ kind }: { kind: 'reading' | 'markdown' | 'palette' }) {
+ const ref = useRef<SVGSVGElement>(null);
+ const { enabled } = useMotion();
+ useEffect(() => {
+  const svg = ref.current;
+  if (!svg || !enabled) return;
+  const pieces = Array.from(svg.querySelectorAll<SVGGElement>('.wire-piece'), group => {
+   const panel = Number(group.dataset.panelIndex);
+   return { group, panel, height: kind === 'palette' ? panelHeight(panel) : 0, position: 0, velocity: 0 };
+  });
+  const stiffness = kind === 'palette' ? 150 : 190;
+  let mouseX = Infinity;
+  let selected = -1;
+  let visible = false;
+  let frame: number | null = null;
+  let previous = 0;
+
+  function schedule() {
+   if (visible && !document.hidden && frame === null) frame = requestAnimationFrame(draw);
+  }
+
+  function render(piece: typeof pieces[number], position: number) {
+   if (kind === 'palette') {
+    const { face, edge } = panelGeometry(piece.panel, piece.height + position);
+    piece.group.children[0].setAttribute('d', face);
+    piece.group.children[1].setAttribute('d', edge);
+   } else {
+    piece.group.style.transform = position === 0 ? '' : `translateY(${-position}px)`;
+   }
+  }
+
+  function draw(time: number) {
+   frame = null;
+   const dt = previous ? Math.min((time - previous) / 1000, 0.025) : 0.016;
+   const pointing = Number.isFinite(mouseX);
+   const peak = Math.max(0, Math.min(PANEL_COUNT - 1, Math.round((mouseX - 94) / 9)));
+   let moving = false;
+   pieces.forEach((piece, index) => {
+    let target = 0;
+    if (kind === 'reading' && selected >= 0 && index >= 4 - selected) target = (index - (4 - selected) + 1) * 8;
+    if (kind === 'markdown' && pointing) target = Math.max(0, 1 - Math.abs(mouseX - (75 + index * 52)) / 100) * 12;
+    if (kind === 'palette' && pointing) target = panelHeight(piece.panel, peak) - piece.height;
+    if (piece.position === target && piece.velocity === 0) return;
+
+    const oldPosition = piece.position;
+    piece.velocity += (stiffness * (target - piece.position) - 18 * piece.velocity) * dt;
+    piece.position += piece.velocity * dt;
+    if (Math.abs(target - piece.position) < 0.01 && Math.abs(piece.velocity) < 0.05) {
+     piece.position = target;
+     piece.velocity = 0;
+    } else {
+     moving = true;
     }
-    const stiffness=kind==='palette'?150:190;
-    velocities[i]+=(stiffness*(target-positions[i])-18*velocities[i])*dt;
-    positions[i]+=velocities[i]*dt;
-    if(kind==='palette'){
-     const geometry=panelGeometry(panelIndex,panelHeight(panelIndex)+positions[i]);
-     g.children[0].setAttribute('d',geometry.face);g.children[1].setAttribute('d',geometry.edge);
-    }else g.style.transform=`translateY(${-positions[i]}px)`;
+    if (piece.position !== oldPosition) render(piece, piece.position);
    });
+   previous = moving ? time : 0;
+   if (moving) schedule();
+  }
+
+  function move(event: PointerEvent) {
+   if (event.pointerType === 'touch') return;
+   const bounds = svg!.getBoundingClientRect();
+   if (!bounds.width || !bounds.height) return;
+   mouseX = (event.clientX - bounds.left) / bounds.width * 320;
+   selected = Math.max(0, Math.min(4, Math.floor((event.clientY - bounds.top) / bounds.height * 5)));
+   schedule();
+  }
+
+  function leave() {
+   mouseX = Infinity;
+   selected = -1;
+   schedule();
+  }
+
+  function syncVisibility() {
+   if (visible && !document.hidden) {
+    schedule();
+   } else if (frame !== null) {
+    cancelAnimationFrame(frame);
+    frame = null;
+    previous = 0;
+   }
+  }
+
+  const observer = new IntersectionObserver(([entry]) => {
+   visible = entry.isIntersecting;
+   syncVisibility();
+  });
+  observer.observe(svg);
+  svg.addEventListener('pointermove', move);
+  svg.addEventListener('pointerleave', leave);
+  document.addEventListener('visibilitychange', syncVisibility);
+  return () => {
+   if (frame !== null) cancelAnimationFrame(frame);
+   observer.disconnect();
+   svg.removeEventListener('pointermove', move);
+   svg.removeEventListener('pointerleave', leave);
+   document.removeEventListener('visibilitychange', syncVisibility);
+   for (const piece of pieces) if (piece.position !== 0) render(piece, 0);
   };
-  const sync=()=>{cancelAnimationFrame(raf);if(visible&&!document.hidden){last=performance.now();raf=requestAnimationFrame(draw);}};
-  const observer=new IntersectionObserver(([e])=>{visible=e.isIntersecting;sync();});observer.observe(svg);
-  svg.addEventListener('pointermove',move);svg.addEventListener('pointerleave',leave);document.addEventListener('visibilitychange',sync);
-  return()=>{cancelAnimationFrame(raf);observer.disconnect();svg.removeEventListener('pointermove',move);svg.removeEventListener('pointerleave',leave);document.removeEventListener('visibilitychange',sync);groups.forEach(g=>{g.style.transform='';if(kind==='palette'){const geometry=panelGeometry(Number(g.dataset.panelIndex),panelHeight(Number(g.dataset.panelIndex)));g.children[0].setAttribute('d',geometry.face);g.children[1].setAttribute('d',geometry.edge);}});};
- },[kind,enabled]);
+ }, [kind, enabled]);
  const tile=(x:number,y:number,w:number,d:number,h:number,key:number)=>{
   const top=`M${x} ${y} l${w} ${-w*.5} l${d} ${d*.5} l${-w} ${w*.5} Z`;
   const sides=`M${x} ${y} v${h} l${d} ${d*.5} l${w} ${-w*.5} v${-h} l${-w} ${w*.5} Z`;

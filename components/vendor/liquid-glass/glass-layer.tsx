@@ -714,7 +714,7 @@ export function GlassLayer({
                   }
                   // The page is re-painted when the glass moves over it, and at most every 120 ms otherwise.
                   // `live` reads it again every frame at 60 Hz, and every second or third frame on a faster display.
-                  const again = !!page.ctx && (page.stale || (key !== page.key && !rides) || now - page.at > (live ? 12 : 120))
+                  const again = !!page.ctx && (page.stale || recoloured || (key !== page.key && !rides) || now - page.at > (live ? 12 : 120))
                   if (page.ctx && again) {
                     page.stale = false
                     page.key = key

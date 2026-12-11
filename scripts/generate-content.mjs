@@ -1,8 +1,13 @@
-import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
-import {loadPosts,loadProfile,loadFriends,loadSiteCopy,validateContent} from '../lib/content-files.mjs';
+import { existsSync, readFileSync } from 'node:fs';
+import { loadContent } from '../lib/content-files.mjs';
+import { avatarSizes, avatarVariant } from './profile-avatar.mjs';
+import { writeGenerated } from './write-generated.mjs';
 
-validateContent();
-const content={posts:loadPosts(undefined,true),settings:loadProfile(),friends:loadFriends(),copy:loadSiteCopy(),giscus:JSON.parse(readFileSync('content/giscus.json','utf8'))};
-mkdirSync('lib/generated',{recursive:true});
-writeFileSync('lib/generated/content.json',JSON.stringify(content));
+const content = loadContent();
+const avatarSrcSet = avatarSizes
+  .filter(size => existsSync('public' + avatarVariant(size)))
+  .map(size => avatarVariant(size) + ' ' + size / avatarSizes[0] + 'x')
+  .join(', ');
+const giscus = JSON.parse(readFileSync('content/giscus.json', 'utf8'));
+writeGenerated('lib/generated/content.json', JSON.stringify({ ...content, avatarSrcSet, giscus }));
 console.log('Content compiled for Workers.');

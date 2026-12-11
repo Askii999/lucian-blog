@@ -1,30 +1,23 @@
 'use client';
 import {useEffect,useMemo,useState} from 'react';
-import {ArrowUpRight, Braces, Coffee} from 'lucide-react';
+import {Braces, Coffee} from 'lucide-react';
 import type {Post} from '@/lib/types';
-import {postSection} from '@/lib/post-section';
+import {journalSection, postSection, type JournalSection} from '@/lib/post-section';
+import {ArticleRow} from './article-row';
 import {GlassButton, GlassTabs, ReadingGlassCard} from './glass-controls';
 import {GlassSearch, type GlassSearchLayer} from './vendor/liquid-glass/glass-search';
 
 const searchOptics = { borderWidth: 1, borderAlpha: 0.42, outlineAlpha: 0, outlineWidth: 0, shadow: 0.14, shadowFlush: false };
 
-export function ArticleRow({post:source}:{post:Post;index?:number}){
- const post=source;
- return <a className="note-entry" href={'/posts/'+post.slug}>
-  <div className="entry-copy"><h2>{post.title}</h2>{post.tags.length>0&&<div className="note-tags">{post.tags.map(tag=><span key={tag}>{tag.replace(/^#+\s*/, '')}</span>)}</div>}</div>
-  <span className="entry-tail"><time className="entry-date num" dateTime={post.date}>{post.date.replaceAll('-','.')}</time><ArrowUpRight size={17} aria-hidden="true" /></span>
- </a>;
-}
-
-export function Journal({posts,initialSection='all'}:{posts:Post[];initialSection?:string}){
+export function Journal({posts,initialSection='all'}:{posts:readonly Post[];initialSection?:JournalSection}){
  const [section,setSection]=useState(initialSection),[limit,setLimit]=useState(5);
  useEffect(()=>{
-  const sync=()=>{const value=new URLSearchParams(location.search).get('category');setSection(value==='tech'||value==='life'?value:'all');setLimit(5);};
+  const sync=()=>{setSection(journalSection(new URLSearchParams(location.search).getAll('category')));setLimit(5);};
   sync();window.addEventListener('popstate',sync);
   return()=>window.removeEventListener('popstate',sync);
- },[]);
- function chooseSection(value:string){setSection(value);setLimit(5);const url=new URL(location.href);if(value==='all')url.searchParams.delete('category');else url.searchParams.set('category',value);history.pushState(null,'',url.pathname+url.search+url.hash);}
- const filtered=[...posts].sort((a,b)=>b.date.localeCompare(a.date)).filter(post=>section==='all'||postSection(post)===section);
+ },[initialSection]);
+ function chooseSection(value:string){setSection(journalSection(value));setLimit(5);const url=new URL(location.href);if(value==='all')url.searchParams.delete('category');else url.searchParams.set('category',value);history.pushState(null,'',url.pathname+url.search+url.hash);}
+ const filtered=section==='all'?posts:posts.filter(post=>postSection(post)===section);
  const searchLayers=useMemo<GlassSearchLayer[]>(() => [
   {value:'tech',label:'Tech',icon:<Braces />},
   {value:'life',label:'Life',icon:<Coffee />},
