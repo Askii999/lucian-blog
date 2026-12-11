@@ -5,7 +5,7 @@
 ## Stack
 
 React 19, TypeScript, Vinext / Vite, Cloudflare Workers, and Tailwind CSS (Node.js 24 for builds).
-Markdown and YAML for content, Giscus Discussions for comments, and OpenCC for language conversion.
+Markdown and YAML for content and Giscus Discussions for comments.
 
 ## Architecture
 

@@ -1,8 +1,8 @@
 import {
   BufferGeometry, Float32BufferAttribute, Group, MathUtils, Mesh, PerspectiveCamera,
-  PlaneGeometry, Points, Scene, ShaderMaterial, Vector2, Vector3, WebGL1Renderer,
+  PlaneGeometry, Points, Scene, ShaderMaterial, Uint8BufferAttribute, Vector2, Vector3, WebGL1Renderer,
 } from 'three';
-import { trackTunnelPointer, tunnelEntranceZ, tunnelFlight, tunnelFlightDuration, tunnelFov, tunnelMouthZ, type TunnelPhase } from './opening-tunnel-motion';
+import { trackTunnelPointer, tunnelFlight, tunnelFlightDuration, tunnelFov, tunnelMouthZ, tunnelParticles, tunnelRadius, tunnelSpecks, type TunnelPhase } from './opening-tunnel-motion';
 import { backdropFragment, moteFragment, moteVertex, wallFragment, wallVertex } from './opening-tunnel-shaders';
 
 const pixelBudget = 9_000_000;
@@ -11,26 +11,10 @@ const rgb = (hex: number) => new Vector3((hex >> 16) / 255, ((hex >> 8) & 255) /
 const particleSurface = { transparent: true, depthWrite: false, depthTest: false };
 
 function makeWallGeometry() {
-  const wallCount = 200_000;
-  const throatCount = 64_000;
-  const count = wallCount + throatCount;
-  const coordinates = new Float32Array(count * 3);
-  // Each vertex carries an angle, an axial position, and a random seed.
-  // The broad wall reaches the edges, with extra samples in the distant throat.
-  for (let index = 0; index < count; index++) {
-    const offset = index * 3;
-    coordinates[offset] = Math.random() * Math.PI * 2;
-    if (index < wallCount) {
-      const depth = (index + Math.random()) / wallCount;
-      coordinates[offset + 1] = MathUtils.lerp(tunnelMouthZ, tunnelEntranceZ + 0.35, 1 - (1 - depth) ** 1.48);
-    } else {
-      const depth = (Math.random() + Math.random()) * 0.5;
-      coordinates[offset + 1] = MathUtils.lerp(tunnelMouthZ, 13, depth);
-    }
-    coordinates[offset + 2] = Math.random();
-  }
+  const { positions, colors } = tunnelParticles(100_000, 26_000);
   const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute(coordinates, 3));
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('bandColor', new Uint8BufferAttribute(colors, 3, true));
   return geometry;
 }
 
@@ -54,9 +38,8 @@ export function playOpeningTunnel(host: HTMLDivElement, getPhase: () => TunnelPh
 
   const wallUniforms = {
     uTime: { value: 0 }, uAppear: { value: 0 },
-    uViolet: { value: rgb(0x6748fa) }, uBlue: { value: rgb(0x5b91fd) }, uCyan: { value: rgb(0x46f9ff) },
     uFocalPixels: { value: 1 }, uMaxPointPixels: { value: 8 },
-    uSwirl: { value: 0.39 }, uPointer: { value: new Vector2() },
+    uSwirl: { value: 0.27 }, uRadius: { value: tunnelRadius }, uPointer: { value: new Vector2() },
     uAspect: { value: 1 }, uActivity: { value: 0 },
   };
   const wallGeometry = makeWallGeometry();
@@ -69,21 +52,18 @@ export function playOpeningTunnel(host: HTMLDivElement, getPhase: () => TunnelPh
   tunnel.add(wall);
   scene.add(tunnel);
 
-  const count = 650;
-  const positions = Float32Array.from({ length: count * 3 }, () => Math.random() * 2 - 1);
-  const sizes = Float32Array.from({ length: count }, () => 24 * (0.4 + Math.random()));
-  const seeds = Float32Array.from({ length: count }, () => Math.random());
   const moteGeometry = new BufferGeometry();
-  moteGeometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  moteGeometry.setAttribute('size', new Float32BufferAttribute(sizes, 1));
-  moteGeometry.setAttribute('seed', new Float32BufferAttribute(seeds, 1));
-  const moteUniforms = { uTime: { value: 0 }, uColor: { value: rgb(0x8fe6ff) }, uRes: { value: new Vector2() } };
+  moteGeometry.setAttribute('position', new Float32BufferAttribute(tunnelSpecks(36, 24), 3));
+  const moteUniforms = {
+    uTime: { value: 0 }, uAppear: { value: 0 }, uPixelRatio: { value: 1 },
+    uPointer: wallUniforms.uPointer, uColor: { value: rgb(0x8cdcfb) },
+  };
   const moteMaterial = new ShaderMaterial({
     ...particleSurface, uniforms: moteUniforms, vertexShader: moteVertex, fragmentShader: moteFragment,
   });
   const motes = new Points(moteGeometry, moteMaterial);
   motes.frustumCulled = false;
-  motes.renderOrder = 1;
+  motes.renderOrder = -1;
   scene.add(motes);
 
   const gl = renderer.getContext();
@@ -113,10 +93,10 @@ export function playOpeningTunnel(host: HTMLDivElement, getPhase: () => TunnelPh
     tunnel.rotation.z += delta * ambientSpeed * (0.065 + opening * 0.05);
     wallUniforms.uTime.value = sceneTime;
     wallUniforms.uAppear.value = limit(elapsed / 0.65);
-    wallUniforms.uSwirl.value = 0.39 * (1 + opening * 1.5);
+    wallUniforms.uSwirl.value = 0.27 * (1 + opening * 0.9);
     wallUniforms.uActivity.value = MathUtils.lerp(wallUniforms.uActivity.value, pointer.active ? steer : 0, follow);
-    moteUniforms.uTime.value = sceneTime * 8;
-    motes.position.copy(camera.position);
+    moteUniforms.uTime.value = sceneTime;
+    moteUniforms.uAppear.value = wallUniforms.uAppear.value;
     backdropMaterial.uniforms.iTime.value = sceneTime;
     renderer.render(scene, camera);
   }
@@ -132,7 +112,7 @@ export function playOpeningTunnel(host: HTMLDivElement, getPhase: () => TunnelPh
     wallUniforms.uAspect.value = camera.aspect;
     wallUniforms.uFocalPixels.value = bufferSize.y / (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)));
     wallUniforms.uMaxPointPixels.value = Math.min(maxPointSize, 10 * ratio, Math.max(3, bufferSize.y * 0.011));
-    moteUniforms.uRes.value.copy(bufferSize);
+    moteUniforms.uPixelRatio.value = ratio;
   }
 
   function tick(now: number) {

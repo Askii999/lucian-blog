@@ -37,6 +37,7 @@ Thumbs.db
 # Third-party site assets: obtain independently with npm run setup:assets
 /public/fonts/coral/general-sans-*.woff2
 /public/images/lucian-profile-cutout.png
+/public/images/lucian-profile-cutout-*.webp
 /public/images/friends/dustella.png
 
 # Additional private key stores / local archives

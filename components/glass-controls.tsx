@@ -4,13 +4,26 @@ import type { ComponentProps, KeyboardEvent, ReactNode } from 'react';
 import { useMotion } from './atmosphere';
 import { GlassButton as LiquidGlassButton } from './vendor/liquid-glass/glass-button';
 import { GlassCard } from './vendor/liquid-glass/glass-card';
+import type { GlassOptics } from './vendor/liquid-glass/glass-layer';
 import { GlassLens } from './vendor/liquid-glass/glass-lens';
 
 export { GlassStyles } from './vendor/liquid-glass/glass-layer';
 
+const readingOptics: GlassOptics = {
+  refraction: 1.42,
+  bendDepth: 1.5,
+  bendCurve: 7.2,
+  frostEdge: 0.43,
+  borderAlpha: 0.42,
+  borderWidth: 1.15,
+  light: 0.32,
+  rim: 1.12,
+  mirror: 0.55,
+  dark: { tint: 0.46, borderAlpha: 0.29 },
+};
+
 export function ReadingGlassCard({ className, children }: { className: string; children: ReactNode }) {
-  const { enabled } = useMotion();
-  return <GlassCard className={`rounded-[28px] ${className}`} live={enabled} tint={0.4} blur={4}>
+  return <GlassCard className={`reading-glass-card rounded-[28px] ${className}`} tint={0.58} blur={10} optics={readingOptics}>
     {children}
   </GlassCard>;
 }

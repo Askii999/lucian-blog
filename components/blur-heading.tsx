@@ -1,10 +1,8 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import TextEngine from 'spring-text-engine';
-import { useMotion } from './atmosphere';
-
-export const HeadingReady = createContext(true);
+import { HeadingReady, useMotion } from './atmosphere';
 
 const letterOut = { opacity: 0, filter: 'blur(8px)' };
 const letterIn = { opacity: 1, filter: 'blur(0px)' };

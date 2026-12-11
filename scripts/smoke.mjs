@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {loadPosts,loadFriends} from '../lib/content-files.mjs';
+import {siteOrigin,publicPages} from '../lib/feed.ts';
 import {spawn} from 'node:child_process';
 import {createServer} from 'node:net';
 import {resolve} from 'node:path';
@@ -11,12 +12,26 @@ let log='';child?.stdout.on('data',d=>{log+=d;});child?.stderr.on('data',d=>{log
 async function read(path,headers){const response=await fetch(root+path,{headers,signal:AbortSignal.timeout(5000)});assert.equal(response.status,200,path);return response.text();}
 try{
  let ready=false;for(let i=0;i<40;i++){try{const r=await fetch(root+'/',{signal:AbortSignal.timeout(1000)});if(r.ok){ready=true;break;}}catch{}await wait(200);}assert.ok(ready,log);
- for(const path of ['/','/blog','/archives','/tags','/explore','/links','/about']){const html=await read(path);assert.ok(html.includes('glass-site')&&html.includes('site-toolbar')&&html.includes('storm-light-field'),path);assert.ok(!html.includes('filing-placeholder'),path);}
- const posts=loadPosts(resolve(cwd,'content')),expected=posts,friends=loadFriends(resolve(cwd,'content'),resolve(cwd,'public'));
- for(const p of posts){const html=await read('/posts/'+p.slug);assert.ok(html.includes('data-comments-provider="giscus"'));assert.ok(html.includes('note-content'));}
- for(const [category,label]of [['tech','Tech'],['life','Life']]){
-  const active=(await read('/blog?category='+category)).match(/<button[^>]*role="tab"[^>]*aria-selected="true"[^>]*>[\s\S]*?<\/button>/)?.[0];
-  assert.ok(active?.includes('>'+label+'<'),category);
+ for(const path of publicPages){const html=await read(path);assert.ok(html.includes('glass-site')&&html.includes('site-toolbar'),path);assert.equal(/<div class="storm-light"/.test(html),path==='/');assert.equal(html.includes('data-wallpaper="reading"'),path!=='/');assert.ok(!html.includes('filing-placeholder'),path);}
+ const allPosts=loadPosts(resolve(cwd,'content'),true);
+ const posts=allPosts.filter(post=>post.published);
+ const friends=loadFriends(resolve(cwd,'content'),resolve(cwd,'public'));
+ for(const post of allPosts){
+  const response=await fetch(root+'/posts/'+post.slug);
+  assert.equal(response.status,post.published?200:404,post.slug);
+  if(post.published){
+   const html=await response.text();
+   assert.ok(html.includes('data-comments-provider="giscus"')&&html.includes('note-content'),post.slug);
+  }
+ }
+ for(const [query,label] of [
+  ['', 'All'], ['?category=tech', 'Tech'], ['?category=life', 'Life'],
+  ['?category=%74ech', 'Tech'], ['?category=unknown', 'All'],
+  ['?category=tech&category=life', 'All'], ['?category=life&category=life', 'All'],
+ ]){
+  const active=(await read('/blog'+query)).match(/<button[^>]*role="tab"[^>]*aria-selected="true"[^>]*>[\s\S]*?<\/button>/g);
+  assert.equal(active?.length,1,query);
+  assert.ok(active[0].includes('>'+label+'<'),query);
  }
  const journal=await read('/blog');
  for(const marker of ['role="switch"','role="tablist"','role="tabpanel"','author-card','journal-card','journal-search','Search articles'])assert.ok(journal.includes(marker),marker);
@@ -37,9 +52,29 @@ try{
  assert.equal((homeNav.match(/data-glass-option=/g)||[]).length,5);
  assert.equal((homeNav.match(/data-glass-highlight=/g)||[]).length,1);
  assert.match(homeNav,/<a[^>]*href="\/"[^>]*aria-current="page"/);
- assert.ok((await read('/feed.xml')).includes('<rss'));const sitemap=await read('/sitemap.xml');assert.ok(sitemap.includes('https://lucian.me.uk/'));for(const post of expected)assert.ok(sitemap.includes('/posts/'+post.slug));
+ const feed=await read('/feed.xml');
+ const sitemap=await read('/sitemap.xml');
+ const expected=posts.map(post=>siteOrigin+'/posts/'+post.slug);
+ assert.deepEqual(Array.from(feed.matchAll(/<guid isPermaLink="true">([^<]+)<\/guid>/g),match=>match[1]),expected);
+ assert.deepEqual(Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g),match=>match[1]),[
+  ...publicPages.map(path=>siteOrigin+path),...expected,
+ ]);
+ assert.match(feed, /&lt;!-- feedId:1369752895796167558 userId:1359627956127800983 --&gt;/);
+ assert.ok((await read('/robots.txt')).includes('Sitemap: '+siteOrigin+'/sitemap.xml'));
+ for(const [path,destination] of [['/archive','/archives'],['/projects','/explore#experiments'],['/blog/tech','/blog'],['/blog/life','/blog']]){
+  const response=await fetch(root+path,{redirect:'manual'});
+  assert.ok([307,308].includes(response.status),path);
+  assert.equal(new URL(response.headers.get('location'),root).href,root+destination,path);
+ }
+ assert.ok((await read('/link')).includes('neighbours-page'));
+ for(const path of journal.match(/\/images\/lucian-profile-cutout-\d+\.webp/g)??[]){
+  const response=await fetch(root+path);
+  assert.equal(response.status,200,path);
+  assert.match(response.headers.get('content-type'),/^image\/webp\b/);
+ }
  for(const path of ['/images/lucian-profile-cutout.png','/fonts/coral/general-sans-400.woff2','/fonts/caveat/caveat.ttf'])assert.equal((await fetch(root+path)).status,200,path);
  for(const path of ['/admin','/night-flight','/api/admin','/api/comments','/api/posts','/api/site-copy'])assert.equal((await fetch(root+path)).status,404,path);
- console.log('Smoke passed: Workers content, all routes/locales, categories, three blocks, Giscus mount, fonts/images, retired endpoints removed.');
+ for(const path of ['/api/admin','/api/comments','/api/posts','/api/site-copy'])assert.equal((await fetch(root+path,{method:'POST'})).status,404,path);
+ console.log('Smoke passed: Workers routes, published content, locale and category rules, Giscus, assets, RSS and sitemap.');
 }finally{if(child){child.kill();await Promise.race([new Promise(r=>child.once('exit',r)),wait(2000)]);}}
 process.exit(0);

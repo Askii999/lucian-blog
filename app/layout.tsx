@@ -5,7 +5,7 @@ import {themeBootstrap} from '@/lib/theme-bootstrap';
 import { SiteHeader, SiteFooter } from '@/components/site-shell';
 import { OpeningExperience } from '@/components/opening-experience';
 import { DotRingCursor } from '@/components/dot-ring-cursor';
-import { LanguageProvider } from '@/components/language';
+import { SiteCopyProvider } from '@/components/site-text';
 import {
   MotionProvider,
 } from '@/components/atmosphere';
@@ -29,7 +29,7 @@ export default async function RootLayout({
     <html data-theme={theme} lang="en-US" suppressHydrationWarning>
       <head><link rel="preload" href="/fonts/coral/general-sans-600.woff2" as="font" type="font/woff2" crossOrigin="anonymous"/><script dangerouslySetInnerHTML={{__html:themeBootstrap}}/></head>
       <body className="glass-site">
-        <LanguageProvider language="en" copy={getSiteCopy()}>
+        <SiteCopyProvider entries={getSiteCopy().entries}>
           <MotionProvider>
             <DotRingCursor />
             <OpeningExperience>
@@ -38,7 +38,7 @@ export default async function RootLayout({
               <SiteFooter />
             </OpeningExperience>
           </MotionProvider>
-        </LanguageProvider>
+        </SiteCopyProvider>
       </body>
     </html>
   );

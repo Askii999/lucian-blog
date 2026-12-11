@@ -1,6 +1,12 @@
-import {BlogContent} from '@/components/blog-content';
-import {getPosts,getSettings} from '@/lib/content';
-import {getLanguage} from '@/lib/locale';
-export const dynamic='force-dynamic';
-export async function generateMetadata(){return {title:(await getLanguage())==='en'?'Tags':'标签',alternates:{canonical:'/tags'}};}
-export default async function Tags({searchParams}:{searchParams:Promise<{tag?:string|string[]}>}){const s=getSettings(),{tag}=await searchParams;return <BlogContent posts={getPosts()} email={s.email} github={s.github} view="tags" selectedTag={typeof tag==='string'?tag:''}/>;}
+import { BlogContent } from '@/components/blog-content';
+import { TagIndex } from '@/components/journal-index';
+import { getPosts } from '@/lib/content';
+
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Tags', alternates: { canonical: '/tags' } };
+
+export default async function Tags({ searchParams }: { searchParams: Promise<{ tag?: string | string[] }> }) {
+  const { tag } = await searchParams;
+  const posts = getPosts();
+  return <BlogContent posts={posts} view="tags"><TagIndex posts={posts} selectedTag={typeof tag === 'string' ? tag : ''} /></BlogContent>;
+}
