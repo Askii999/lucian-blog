@@ -9,7 +9,14 @@ Markdown and YAML for content and Giscus Discussions for comments.
 
 ## Architecture
 
-Markdown / JSON → build-time validation and content snapshot → Workers page routes → React + Liquid Glass.
+The build validates every Markdown file, including drafts. The [journal compiler](scripts/compile-journal.mjs) then generates two artifacts from the same list of published articles.
+
+- `lib/generated/content.json` supplies page metadata, normalized tags, excerpts and reading times to the Worker. The journal, archives, RSS feed and sitemap share this list.
+- `lib/generated/bodies.json` supplies Markdown to article routes. On the journal page the browser loads this file as a separate chunk on the first nonempty search. Title and tag matching works while it loads.
+
+Run `npm run dev` to regenerate content and start the development server. After editing Markdown, run `node scripts/generate-content.mjs` to refresh both files. The [invariant tests](docs/invariants.md) run with `npm test`. Run `npm run build` followed by `node scripts/smoke.mjs` to check the production routes.
+
+## Source layout
 
 - `app/`: home, journal, archives, tags, explore, friends, and about pages.
 - `components/`: UI and interactions; `app/glass/`: styles and design tokens.
@@ -20,7 +27,10 @@ Markdown / JSON → build-time validation and content snapshot → Workers page 
 The glass controls and search use the [Liquid Glass UI registry](https://liquidglass.onemorethink.dev/) under its MIT license.
 Action Button, Sweep, Card, Lens, and their shared renderer use the [upstream 3.4 source](https://github.com/bilalgursen/liquid-glass/tree/03e26e0836357ade7931f55cb4a11cfe9c92076c/src/components/liquid-glass).
 The header uses the Tabs styling with Lens support for native navigation links.
-The appearance toggle adapts [Bencho's MIT Liquid Toggle](https://github.com/cabralorenzo/bencho/tree/2702ce8f983519794a9268bb61abd8c282b66fa7/blocks/liq-toggle).
+The theme button uses GlassButton and the same upstream Sweep as the opening action. The opening slider adapts [Bencho](https://github.com/cabralorenzo/bencho) under its MIT license.
+The home page adds a [WebGL2 lake and sky](lib/lake-shaders.ts) over the photographs. The scene samples the mountains as a reflection map, runs at up to 24 fps and pauses in hidden tabs. The static landscape is used for reading, reduced motion and devices without WebGL2. Open `/?intro=1` to replay the entrance in a returning session with motion enabled.
+
+The two alpine backgrounds are AI-generated WebP assets. The [landscape module](lib/landscape.ts) pairs each theme with its image. [SiteCard](components/site-card.tsx) adjusts tint and blur to suit the amount of text.
 
 
 ## Friend Links

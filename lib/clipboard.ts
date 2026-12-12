@@ -1,4 +1,18 @@
-export async function copyText(text:string){
- if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(text);return;}
- const input=document.createElement('textarea');input.value=text;input.style.position='fixed';input.style.opacity='0';document.body.appendChild(input);input.select();const ok=document.execCommand('copy');input.remove();if(!ok)throw new Error('请手动复制');
+export async function copyText(text: string) {
+  if (navigator.clipboard && window.isSecureContext) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const focused = document.activeElement;
+  const input = document.createElement('textarea');
+  input.value = text;
+  input.style.cssText = 'position:fixed;opacity:0';
+  document.body.appendChild(input);
+  try {
+    input.select();
+    if (!document.execCommand('copy')) throw new Error('Copy failed');
+  } finally {
+    input.remove();
+    if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
+  }
 }

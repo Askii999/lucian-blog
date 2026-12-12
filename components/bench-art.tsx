@@ -4,12 +4,14 @@ import {panelHeight,panelGeometry,PANEL_COUNT} from '@/lib/bench-panels';
 import {useMotion} from './atmosphere';
 
 // Independent geometry; motion model informed by Linear's public Benefits component.
-export function BenchArt({ kind }: { kind: 'reading' | 'markdown' | 'palette' }) {
- const ref = useRef<SVGSVGElement>(null);
+export function BenchArt({ kind, title }: { title: string; kind: 'reading' | 'markdown' | 'palette' }) {
+ const ref = useRef<HTMLButtonElement>(null);
  const { enabled } = useMotion();
  useEffect(() => {
-  const svg = ref.current;
-  if (!svg || !enabled) return;
+  const button = ref.current;
+  if (!button || !enabled) return;
+  const svg = button.querySelector('svg')!;
+  let releaseTimer = 0;
   const pieces = Array.from(svg.querySelectorAll<SVGGElement>('.wire-piece'), group => {
    const panel = Number(group.dataset.panelIndex);
    return { group, panel, height: kind === 'palette' ? panelHeight(panel) : 0, position: 0, velocity: 0 };
@@ -64,8 +66,8 @@ export function BenchArt({ kind }: { kind: 'reading' | 'markdown' | 'palette' })
   }
 
   function move(event: PointerEvent) {
-   if (event.pointerType === 'touch') return;
-   const bounds = svg!.getBoundingClientRect();
+   window.clearTimeout(releaseTimer);
+   const bounds = svg.getBoundingClientRect();
    if (!bounds.width || !bounds.height) return;
    mouseX = (event.clientX - bounds.left) / bounds.width * 320;
    selected = Math.max(0, Math.min(4, Math.floor((event.clientY - bounds.top) / bounds.height * 5)));
@@ -76,6 +78,23 @@ export function BenchArt({ kind }: { kind: 'reading' | 'markdown' | 'palette' })
    mouseX = Infinity;
    selected = -1;
    schedule();
+  }
+
+  function release(event: PointerEvent) {
+   if (event.pointerType === 'touch') releaseTimer = window.setTimeout(leave, 500);
+  }
+
+  function exit(event: PointerEvent) {
+   if (event.pointerType !== 'touch') leave();
+  }
+
+  function activate(event: MouseEvent) {
+   if (event.detail !== 0) return;
+   window.clearTimeout(releaseTimer);
+   mouseX = 160;
+   selected = 3;
+   schedule();
+   releaseTimer = window.setTimeout(leave, 650);
   }
 
   function syncVisibility() {
@@ -93,14 +112,23 @@ export function BenchArt({ kind }: { kind: 'reading' | 'markdown' | 'palette' })
    syncVisibility();
   });
   observer.observe(svg);
-  svg.addEventListener('pointermove', move);
-  svg.addEventListener('pointerleave', leave);
+  button.addEventListener('pointerdown', move);
+  button.addEventListener('pointermove', move);
+  button.addEventListener('pointerup', release);
+  button.addEventListener('pointercancel', leave);
+  button.addEventListener('pointerleave', exit);
+  button.addEventListener('click', activate);
   document.addEventListener('visibilitychange', syncVisibility);
   return () => {
    if (frame !== null) cancelAnimationFrame(frame);
    observer.disconnect();
-   svg.removeEventListener('pointermove', move);
-   svg.removeEventListener('pointerleave', leave);
+   window.clearTimeout(releaseTimer);
+   button.removeEventListener('pointerdown', move);
+   button.removeEventListener('pointermove', move);
+   button.removeEventListener('pointerup', release);
+   button.removeEventListener('pointercancel', leave);
+   button.removeEventListener('pointerleave', exit);
+   button.removeEventListener('click', activate);
    document.removeEventListener('visibilitychange', syncVisibility);
    for (const piece of pieces) if (piece.position !== 0) render(piece, 0);
   };
@@ -108,12 +136,13 @@ export function BenchArt({ kind }: { kind: 'reading' | 'markdown' | 'palette' })
  const tile=(x:number,y:number,w:number,d:number,h:number,key:number)=>{
   const top=`M${x} ${y} l${w} ${-w*.5} l${d} ${d*.5} l${-w} ${w*.5} Z`;
   const sides=`M${x} ${y} v${h} l${d} ${d*.5} l${w} ${-w*.5} v${-h} l${-w} ${w*.5} Z`;
-  return <g key={key} className="wire-piece" style={{'--piece':key} as React.CSSProperties}><path d={sides}/><path d={top}/><path className="wire-seam" d={`M${x+d} ${y+d*.5} v${h}`}/>{kind==='markdown'&&Array.from({length:12},(_,j)=><circle className="module-light" key={j} cx={x+w+(j%4-1.5)*3} cy={y-w*.5+8+Math.floor(j/4)*2} r=".6" style={{animationDelay:`${(j+key*3)*.13}s`}}/>)}</g>;
+  return <g key={key} className="wire-piece"><path d={sides}/><path d={top}/><path className="wire-seam" d={`M${x+d} ${y+d*.5} v${h}`}/>{kind==='markdown'&&Array.from({length:12},(_,j)=><circle className="module-light" key={j} cx={x+w+(j%4-1.5)*3} cy={y-w*.5+8+Math.floor(j/4)*2} r=".6"/>)}</g>;
  };
- return <svg ref={ref} className={'wire-art wire-'+kind} viewBox="0 0 320 280" aria-hidden="true">
- {kind==='reading'&&Array.from({length:5},(_,i)=>tile(45,159-i*22,115,115,16,i))}
+ return <button ref={ref} type="button" className="experiment-block-art" aria-label={'Animate ' + title} disabled={!enabled}>
+ <svg className={'wire-art wire-'+kind} viewBox={kind === 'palette' ? '0 -7 320 280' : '0 0 320 280'} aria-hidden="true">
+ {kind==='reading'&&Array.from({length:5},(_,i)=>tile(45,192-i*22,115,115,16,i))}
  {kind==='markdown'&&[[126,69,66,66,82],[54,112,66,66,66],[199,119,66,45,45],[126,176,66,66,40]].map(([x,y,w,d,h],i)=>tile(x-25,y,w,d,h,i))}
  {kind==='palette'&&Array.from({length:PANEL_COUNT},(_,i)=>PANEL_COUNT-1-i).map(i=>{const g=panelGeometry(i,panelHeight(i));return <g className="wire-piece" data-panel-index={i} key={i}><path d={g.face}/><path className="wire-seam" d={g.edge}/></g>;})}
 
- </svg>;
+ </svg></button>;
 }

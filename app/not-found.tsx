@@ -1,3 +1,10 @@
+import { GlassLink } from '@/components/glass-controls';
+
 export default function NotFound() {
-  return <section className="notes-page"><h1>404</h1><p>Page not found.</p><a href="/">← Notes</a></section>;
+  return (
+    <section className="notes-page">
+      <h1>Page not found</h1>
+      <GlassLink href="/blog">Back to Journal</GlassLink>
+    </section>
+  );
 }

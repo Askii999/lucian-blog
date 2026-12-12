@@ -1,11 +1,23 @@
 'use client';
 
+import { prepareLandscape } from '@/lib/landscape';
 import { GlassActionButton } from './vendor/liquid-glass/glass-action-button';
 
-const blue = ['#0b3fb8', '#0a6cff', '#5aa9ff', '#d6e9ff'];
+const sweep = {
+  from: 'center',
+  colors: ['#203760', '#5d90cf', '#accff0', '#ffe2cc'],
+  tune: {
+    gather: 430, snap: 230, run: 970, rippleRun: 650,
+    wave: {
+      travel: 2, rimFade: 1.65, hairlineLinger: 0.34, hairlineFade: 1.6,
+      particleCount: 42, particleLife: 1.72,
+    },
+  },
+} as const;
 
 function prepareHome() {
-  return Promise.allSettled([document.fonts.ready, import('@/lib/storm-light.mjs')]);
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+  return Promise.allSettled([document.fonts.ready, prepareLandscape(theme)]);
 }
 
 export default function OpeningActionButton({ onEnter }: { onEnter: () => void }) {
@@ -14,11 +26,11 @@ export default function OpeningActionButton({ onEnter }: { onEnter: () => void }
       autoFocus
       size="lg"
       material="tinted"
-      className="opening-action z-[1] bg-[#0a6cff] text-white"
+      className="opening-action z-[1] bg-[#3267ae] text-white"
       pendingLabel="Opening"
       successLabel="Ready"
       onAction={prepareHome}
-      sweep={{ from: 'center', colors: blue, change: onEnter }}
+      sweep={{ ...sweep, change: onEnter }}
     >
       get started
     </GlassActionButton>

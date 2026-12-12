@@ -7,6 +7,8 @@ void main() {
   float corners = smoothstep(0.25, 1.5, length(uv));
   float drift = 0.5 + 0.5 * sin(uv.x * 2.1 + uv.y * 1.3 + iTime * 0.33);
   vec3 bg = uBg * (1.0 - 0.36 * corners) + vec3(0.009, 0.012, 0.026) * corners * drift;
+  float glow = exp(-3.8 * dot(uv, uv));
+  bg += glow * vec3(0.038, 0.062, 0.098);
   // A stable sub-level dither keeps dark gradients smooth at 8-bit output.
   float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
   gl_FragColor = vec4(bg + dither / 255.0, 1.0);
@@ -121,7 +123,7 @@ void main() {
   float radius = length(gl_PointCoord - 0.5);
   if (radius > 0.5) discard;
   float coverage = 1.0 - smoothstep(0.22, 0.5, radius);
-  vec3 color = mix(vec3(0.61, 0.50, 0.94), uColor, smoothstep(0.42, 0.66, vSeed));
+  vec3 color = mix(vec3(0.59, 0.65, 0.88), uColor, smoothstep(0.42, 0.66, vSeed));
   gl_FragColor = vec4(color, coverage * (0.27 + 0.45 * vSeed) * uAppear);
 }
 `;

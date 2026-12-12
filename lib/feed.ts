@@ -1,4 +1,5 @@
-import type { Post, Settings } from './types';
+import type { JournalEntry } from './journal-index';
+import type { Settings } from './types';
 
 export const siteOrigin = 'https://lucian.me.uk';
 export const publicPages = ['/', '/blog', '/archives', '/tags', '/explore', '/links', '/about'] as const;
@@ -13,7 +14,7 @@ export function xmlText(text: string) {
     .replace(/[&<>"'\r]/g, character => entities[character]);
 }
 
-export function renderFeed(posts: readonly Post[], settings: Pick<Settings, 'author' | 'intro'>) {
+export function renderFeed(posts: readonly JournalEntry[], settings: Pick<Settings, 'author' | 'intro'>) {
   const items = posts.map(post => {
     const link = xmlText(siteOrigin + '/posts/' + post.slug);
     const published = new Date(post.date + 'T00:00:00+08:00').toUTCString();
@@ -26,7 +27,7 @@ export function renderFeed(posts: readonly Post[], settings: Pick<Settings, 'aut
     + '</description><language>zh-CN</language>' + items.join('') + '</channel></rss>';
 }
 
-export function renderSitemap(posts: readonly Post[]) {
+export function renderSitemap(posts: readonly JournalEntry[]) {
   const pages = [...publicPages, ...posts.map(post => '/posts/' + post.slug)];
   return '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
     + pages.map(page => '<url><loc>' + xmlText(siteOrigin + page) + '</loc></url>').join('') + '</urlset>';

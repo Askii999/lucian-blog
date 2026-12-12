@@ -7,12 +7,12 @@
 
 .hero-title-line .line-word { max-width: 100%; }
 html[data-opening] { overflow: hidden; }
-.site-page[data-opening-page] { visibility: hidden; }
+.site-page[data-opening-page] { display: none; }
 .opening-experience {
   --bencho-font-ui: 'General Sans', system-ui, sans-serif;
   --bencho-ink: #ffffff;
   --bencho-fill-on: #ffffff;
-  --bencho-fill-slab: #17181a;
+  --bencho-fill-slab: #172d4b;
   --bencho-card: #17181a;
   --bencho-pane-edge: #39393d;
   position: fixed;
@@ -23,7 +23,7 @@ html[data-opening] { overflow: hidden; }
   place-items: center;
   isolation: isolate;
   color: #ffffff;
-  background: #000000;
+  background: radial-gradient(ellipse, #16294a, #07142e 56%, #040e23);
 }
 
 .opening-tunnel, .opening-tunnel canvas {
@@ -33,30 +33,21 @@ html[data-opening] { overflow: hidden; }
   height: 100%;
 }
 
+.opening-tunnel {
+  pointer-events: none;
+  z-index: -1;
+  transition: opacity .4s ease-out;
+}
+[data-stage=confirm] .opening-tunnel { opacity: .38; }
+[data-stage=launch] .opening-tunnel { opacity: .78; }
 .opening-tunnel canvas { display: block; }
+@keyframes reveal-action { from { opacity: 0; } to { opacity: 1; } }
+.opening-action { animation: reveal-action .32s ease-out; }
 .opening-action > .box-content {
   /* Keep the label's padding outside the measured text width. */
   box-sizing: content-box;
   margin-inline: 0;
 }
-.opening-begin {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  display: grid;
-  align-items: end;
-  justify-items: center;
-  padding: 14px 20px max(26px, env(safe-area-inset-bottom));
-}
-.opening-begin span {
-  padding: 7px 14px;
-  border: 1px solid rgb(255 255 255 / 24%);
-  border-radius: 999px;
-  background: rgb(7 5 23 / 78%);
-  font-size: .8rem;
-}
-.opening-experience .opening-begin:focus-visible { outline: none; }
-.opening-begin:focus-visible span { outline: 2px solid #fff; outline-offset: 4px; }
 .opening-experience button:focus-visible { outline: 2px solid #ffffff; outline-offset: 4px; }
 .opening-skip {
   position: absolute;
@@ -65,13 +56,17 @@ html[data-opening] { overflow: hidden; }
   bottom: max(18px, env(safe-area-inset-bottom));
   padding: 7px 12px;
   border-radius: 999px;
-  background: #17181a;
-  color: #ffffff;
-  font-size: .8rem;
-  opacity: 0;
+  background: rgb(0 0 0 / 28%);
+  color: #fff;
+  min-height: 44px;
+  font-size: .85rem;
+  opacity: .75;
+  transition: opacity .2s;
 }
 .opening-skip:focus-visible, .opening-skip:hover { opacity: 1; }
+html[data-opening-seen] .opening-experience { display: none; }
+html[data-opening-seen] .site-page[data-opening-page] { display: flex; }
 @media (prefers-reduced-motion: reduce) {
   .opening-experience { display: none; }
-  .site-page[data-opening-page] { visibility: visible; }
+  .site-page[data-opening-page] { display: flex; }
 }

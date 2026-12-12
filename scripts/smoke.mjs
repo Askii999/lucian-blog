@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {loadPosts,loadFriends} from '../lib/content-files.mjs';
 import {siteOrigin,publicPages} from '../lib/feed.ts';
 import {spawn} from 'node:child_process';
@@ -12,9 +13,21 @@ let log='';child?.stdout.on('data',d=>{log+=d;});child?.stderr.on('data',d=>{log
 async function read(path,headers){const response=await fetch(root+path,{headers,signal:AbortSignal.timeout(5000)});assert.equal(response.status,200,path);return response.text();}
 try{
  let ready=false;for(let i=0;i<40;i++){try{const r=await fetch(root+'/',{signal:AbortSignal.timeout(1000)});if(r.ok){ready=true;break;}}catch{}await wait(200);}assert.ok(ready,log);
- for(const path of publicPages){const html=await read(path);assert.ok(html.includes('glass-site')&&html.includes('site-toolbar'),path);assert.equal(/<div class="storm-light"/.test(html),path==='/');assert.equal(html.includes('data-wallpaper="reading"'),path!=='/');assert.ok(!html.includes('filing-placeholder'),path);}
+ for (const path of publicPages) {
+  const html = await read(path);
+  assert.ok(html.includes('glass-site') && html.includes('site-toolbar'), path);
+  assert.ok(html.includes('data-wallpaper="' + (path === '/' ? 'home' : 'reading') + '"'), path);
+  for (const image of ['reading-wallpaper-light.webp', 'reading-wallpaper.webp']) assert.ok(html.includes(image), path);
+  assert.match(html, /<button(?=[^>]*role="switch")(?=[^>]*data-glass-host)(?=[^>]*aria-label="Dark appearance")[^>]*>/);
+  assert.ok(!html.includes('filing-placeholder'), path);
+ }
  const allPosts=loadPosts(resolve(cwd,'content'),true);
  const posts=allPosts.filter(post=>post.published);
+ const snapshot = JSON.parse(readFileSync(resolve(cwd, 'lib/generated/content.json'), 'utf8'));
+ assert.deepEqual(snapshot.posts.map(entry => entry.slug), posts.map(post => post.slug));
+ assert.ok(snapshot.posts.every(entry => !('content' in entry)));
+ const searchIndex = JSON.parse(readFileSync(resolve(cwd, 'lib/generated/bodies.json'), 'utf8'));
+ assert.deepEqual(searchIndex, Object.fromEntries(posts.map(post => [post.slug, post.content])));
  const friends=loadFriends(resolve(cwd,'content'),resolve(cwd,'public'));
  for(const post of allPosts){
   const response=await fetch(root+'/posts/'+post.slug);
@@ -22,6 +35,10 @@ try{
   if(post.published){
    const html=await response.text();
    assert.ok(html.includes('data-comments-provider="giscus"')&&html.includes('note-content'),post.slug);
+   const nav = html.match(/<nav class="article-navigation"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
+   const index = posts.indexOf(post);
+   const neighbours = [posts[index - 1], posts[index + 1]].filter(Boolean);
+   assert.deepEqual(Array.from(nav.matchAll(/href="\/posts\/([^"]+)"/g), match => match[1]), neighbours.map(p => p.slug));
   }
  }
  for(const [query,label] of [
@@ -34,6 +51,9 @@ try{
   assert.ok(active[0].includes('>'+label+'<'),query);
  }
  const journal=await read('/blog');
+ for (const draft of allPosts.filter(post => !post.published)) {
+  assert.ok(!journal.includes('/posts/' + draft.slug + '"'), draft.slug);
+ }
  for(const marker of ['role="switch"','role="tablist"','role="tabpanel"','author-card','journal-card','journal-search','Search articles'])assert.ok(journal.includes(marker),marker);
  assert.match(journal,/<div data-glass-host="[^"]*" class="[^"]*\bauthor-card\b/);
  assert.match(journal,/<div data-glass-host="[^"]*" class="[^"]*\bjournal-card\b/);
@@ -50,10 +70,17 @@ try{
  const about=await read('/about');assert.match(about,/<div data-glass-host="[^"]*" class="[^"]*\babout-writing\b/);assert.match(about,/<section class="about-prose" lang="zh-CN"/);
  for(const language of ['en','zh-Hant','zh'])assert.ok((await read('/about',{cookie:'still-language='+language})).includes('<html data-theme="light" lang="en-US"'));
  const explore=await read('/explore');for(const element of ['wire-reading','wire-markdown','wire-palette'])assert.ok(explore.includes(element),element);
+ assert.equal((explore.match(/<button[^>]*class="experiment-block-art"/g) ?? []).length, 3);
  for(const element of ['swipe-carousel','gallery-stage','photo-lens'])assert.ok(!explore.includes(element),element);
- const home=await read('/');for(const marker of ['storm-light-field','hero-signature','liq-sw','CC BY-NC-SA 4.0 License','Slide to explore','data-stage="confirm"'])assert.ok(home.includes(marker),marker);
+ const home=await read('/');for(const marker of ['hero-journal','hero-signature','theme-switch','CC BY-NC-SA 4.0 License','Slide to explore','data-stage="confirm"'])assert.ok(home.includes(marker),marker);
+ assert.match(home, /<a(?=[^>]*hero-journal)(?=[^>]*data-glass-host)(?=[^>]*href="\/blog")[^>]*>/);
  assert.doesNotMatch(journal, /<div class="opening-experience"/);
- assert.match(await read('/',{cookie:'still-theme=dark'}),/<html data-theme="dark"/);
+ const night = await read('/', { cookie: 'still-theme=dark' });
+ assert.match(night, /<html data-theme="dark"/);
+ for (const [html, state] of [[home, 'false'], [night, 'true']]) {
+  const toggle = html.match(/<button[^>]*role="switch"[^>]*>/)?.[0];
+  assert.ok(toggle?.includes('aria-checked="' + state + '"'), state);
+ }
  for(const marker of ['ascii-wake','home-recent','home-explore','locale-trigger'])assert.ok(!home.includes(marker),marker);
  const headerPages = [['/', home], ['/blog', journal], ['/explore', explore], ['/links', links], ['/about', about]];
  for (const [path, html] of headerPages) {

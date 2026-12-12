@@ -2,10 +2,10 @@ import {
   BufferGeometry, Float32BufferAttribute, Group, MathUtils, Mesh, PerspectiveCamera,
   PlaneGeometry, Points, Scene, ShaderMaterial, Uint8BufferAttribute, Vector2, Vector3, WebGL1Renderer,
 } from 'three';
-import { trackTunnelPointer, tunnelFlight, tunnelFlightDuration, tunnelFov, tunnelMouthZ, tunnelParticles, tunnelRadius, tunnelSpecks, type TunnelPhase } from './opening-tunnel-motion';
+import { trackTunnelPointer, tunnelBackground, tunnelFlight, tunnelFlightDuration, tunnelFov, tunnelMouthZ, tunnelParticles, tunnelRadius, tunnelSpecks, type TunnelPhase } from './opening-tunnel-motion';
 import { backdropFragment, moteFragment, moteVertex, wallFragment, wallVertex } from './opening-tunnel-shaders';
 
-const pixelBudget = 9_000_000;
+const pixelBudget = 4_500_000;
 const limit = (value: number) => MathUtils.clamp(value, 0, 1);
 const rgb = (hex: number) => new Vector3((hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255);
 const particleSurface = { transparent: true, depthWrite: false, depthTest: false };
@@ -21,7 +21,7 @@ function makeWallGeometry() {
 export function playOpeningTunnel(host: HTMLDivElement, getPhase: () => TunnelPhase, complete: () => void, recover: () => void) {
   const canvas = document.createElement('canvas');
   // Sweep samples the tunnel canvas after the browser has composited the current frame.
-  const renderer = new WebGL1Renderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true });
+  const renderer = new WebGL1Renderer({ canvas, antialias: false, alpha: false, preserveDrawingBuffer: true });
   host.append(canvas);
   const scene = new Scene();
   const camera = new PerspectiveCamera(tunnelFov, 1, 0.1, 400);
@@ -29,7 +29,7 @@ export function playOpeningTunnel(host: HTMLDivElement, getPhase: () => TunnelPh
   const backdropGeometry = new PlaneGeometry(2, 2);
   const backdropMaterial = new ShaderMaterial({
     depthTest: false, depthWrite: false,
-    uniforms: { iTime: { value: 0 }, uBg: { value: rgb(0x09051f) } },
+    uniforms: { iTime: { value: 0 }, uBg: { value: rgb(tunnelBackground) } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: backdropFragment,
   });
@@ -57,7 +57,7 @@ export function playOpeningTunnel(host: HTMLDivElement, getPhase: () => TunnelPh
   moteGeometry.setAttribute('position', new Float32BufferAttribute(tunnelSpecks(36, 24), 3));
   const moteUniforms = {
     uTime: { value: 0 }, uAppear: { value: 0 }, uPixelRatio: { value: 1 },
-    uPointer: wallUniforms.uPointer, uColor: { value: rgb(0x8cdcfb) },
+    uPointer: wallUniforms.uPointer, uColor: { value: rgb(0xc9e7ff) },
   };
   const moteMaterial = new ShaderMaterial({
     ...particleSurface, uniforms: moteUniforms, vertexShader: moteVertex, fragmentShader: moteFragment,
@@ -91,10 +91,10 @@ export function playOpeningTunnel(host: HTMLDivElement, getPhase: () => TunnelPh
     camera.lookAt(cursor.x * 0.6 * steer, cursor.y * 0.6 * steer, camera.position.z - 12);
     camera.updateMatrixWorld();
 
-    tunnel.rotation.z += delta * ambientSpeed * (0.065 + opening * 0.05);
+    tunnel.rotation.z += delta * ambientSpeed * (0.10 - opening * 0.05);
     wallUniforms.uTime.value = sceneTime;
-    wallUniforms.uAppear.value = limit(elapsed / 0.65);
-    wallUniforms.uSwirl.value = 0.27 * (1 + opening * 0.9);
+    wallUniforms.uAppear.value = limit(elapsed / 0.42);
+    wallUniforms.uSwirl.value = 0.24 * (1 + opening * 0.55);
     wallUniforms.uActivity.value = MathUtils.lerp(wallUniforms.uActivity.value, pointer.active ? steer : 0, follow);
     moteUniforms.uTime.value = sceneTime;
     moteUniforms.uAppear.value = wallUniforms.uAppear.value;

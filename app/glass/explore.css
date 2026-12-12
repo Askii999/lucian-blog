@@ -1,16 +1,37 @@
-.explore-experiments { margin-top: clamp(24px, 5vw, 52px); }
-.explore-experiments h2 { font-size: clamp(1.65rem,4vw,2.65rem); font-weight: 600; letter-spacing: -.055em; }
-.experiment-sculptures { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 17px; margin-top: 22px; }
-.experiment-sculpture { overflow: hidden; border: 1px solid var(--line); border-radius: 24px; padding: 14px; background: var(--panel); box-shadow: inset 0 1px 0 var(--rim); }
-.experiment-block-art { display: block; background: radial-gradient(ellipse at 50% 80%, var(--selection), transparent 72%); border-radius: 15px; }
-.wire-art { width: 100%; fill: color-mix(in srgb, var(--selection) 70%, var(--paper)); stroke: var(--ink); stroke-width: .8px; }
-.wire-seam { fill: none; opacity: .45; }
+.experiment-sculptures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(14px, 2vw, 24px);
+}
+.experiment-sculpture { padding: 14px 14px 26px; }
+.experiment-sculpture h2 { margin: 16px 10px 4px; font-size: 1.2rem; font-weight: 600; letter-spacing: -.03em; }
+.experiment-sculpture p { color: var(--quiet); font-size: .9rem; margin-inline: 10px; }
+.experiment-block-art { display: block; width: 100%; border-radius: 18px; overflow: hidden; touch-action: pan-y pinch-zoom; }
+.experiment-block-art:disabled { cursor: default; pointer-events: none; }
+.experiment-block-art:has(.wire-reading) { touch-action: pan-x pinch-zoom; }
+.wire-art {
+  --tint: #83abdb;
+  width: 100%;
+  fill: color-mix(in srgb, var(--tint) 23%, var(--paper));
+  stroke: color-mix(in srgb, var(--ink) 75%, var(--tint));
+  stroke-width: .8px;
+  background: radial-gradient(ellipse at 50% 88%, color-mix(in srgb, var(--tint) 40%, transparent), transparent 76%);
+}
+.wire-markdown { --tint: #78beb5; }
+.wire-palette { --tint: #ac96db; }
+.wire-piece path:nth-child(2):not(.wire-seam) { fill: var(--paper); }
+.wire-seam { fill: none; opacity: .5; }
 .module-light { fill: var(--ink); }
-.experiment-sculpture figcaption { display: grid; gap: 4px; padding: 7px 2px 2px; }
-.experiment-sculpture figcaption span:first-child { font-weight: 600; }
-.experiment-sculpture figcaption span:last-child { color: var(--quiet); font-size: .85rem; }
-
-@media (max-width: 670px) {
+@media (max-width: 700px) {
   .experiment-sculptures { grid-template-columns: minmax(0,1fr); }
-  .experiment-sculpture { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0,1fr); align-items: center; gap: 15px; }
+  .experiment-sculpture { display: grid; grid-template-columns: 45% 1fr; padding: 12px; }
+  .experiment-block-art { grid-row: 1 / 3; align-self: center; }
+  .experiment-sculpture h2 { align-self: end; margin-block: 0 6px; line-height: 1.2; font-size: 1.05rem; }
+  .experiment-sculpture p { font-size: .8rem; }
+}
+[data-motion=off] .experiment-sculpture p { display: none; }
+[data-motion=off] .experiment-sculpture h2 { align-self: center; }
+@media (prefers-reduced-motion: reduce) {
+  .experiment-sculpture p { display: none; }
+  .experiment-sculpture h2 { align-self: center; }
 }

@@ -13,7 +13,9 @@ export function advanceOpening(stage: OpeningStage, action: keyof typeof transit
   return stage === from ? to : stage;
 }
 
-export const tunnelFlightDuration = 5.7;
+export const tunnelPreviewMs = 320;
+export const tunnelFlightDuration = 3.1;
+export const tunnelBackground = 0x07142e;
 export const tunnelEntranceZ = 17.9;
 export const tunnelMouthZ = -22;
 export const tunnelFov = 45;
@@ -21,9 +23,9 @@ const entranceDepth = tunnelEntranceZ - tunnelMouthZ;
 export const tunnelRadius = 1.95;
 export const tunnelBandWidth = 3.35;
 const bandPalette = [
-  [136, 91, 248],
-  [86, 139, 250],
-  [67, 208, 242],
+  [255, 194, 162],
+  [138, 153, 241],
+  [103, 195, 242],
 ] as const;
 
 export function tunnelColor(axial: number) {
@@ -69,7 +71,7 @@ export function tunnelSpecks(columns: number, rows: number, random = Math.random
 
 export function tunnelFlight(time: number, aspect: number) {
   const t = Math.max(0, Math.min(1, time / tunnelFlightDuration));
-  const opening = t * t * (3 - 2 * t) + 0.4 * t * (1 - t) ** 2;
+  const opening = t * t * (3 - 2 * t);
   const arrivalDepth = 5.6 / Math.max(0.25, Math.min(1, aspect));
   // In perspective the visible aperture scales with reciprocal depth.
   const depth = 1 / ((1 - opening) / entranceDepth + opening / arrivalDepth);
@@ -95,7 +97,7 @@ export function trackTunnelPointer(host: HTMLElement) {
     pointer.active = false;
   }
 
-  // The clickable preview covers the canvas. Both are inside this surface.
+  // The launch button and the canvas share this surface.
   surface.addEventListener('pointermove', move, { passive: true });
   surface.addEventListener('pointerleave', leave);
   return {

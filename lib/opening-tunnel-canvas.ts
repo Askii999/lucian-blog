@@ -1,10 +1,11 @@
-import { trackTunnelPointer, tunnelFlight, tunnelFlightDuration, tunnelFov, tunnelMouthZ, tunnelParticles, tunnelRadius, tunnelSpecks, type TunnelPhase } from './opening-tunnel-motion';
+import { trackTunnelPointer, tunnelBackground, tunnelFlight, tunnelFlightDuration, tunnelFov, tunnelMouthZ, tunnelParticles, tunnelRadius, tunnelSpecks, type TunnelPhase } from './opening-tunnel-motion';
 
 export function playCanvasTunnel(host: HTMLDivElement, getPhase: () => TunnelPhase, done: () => void) {
   const canvas = document.createElement('canvas');
   const paint = canvas.getContext('2d', { alpha: false });
   if (!paint) return;
   host.replaceChildren(canvas);
+  const background = '#' + tunnelBackground.toString(16).padStart(6, '0');
   const { positions, colors } = tunnelParticles(1030, 320);
   const specks = tunnelSpecks(30, 20);
   const tints = Array.from({ length: positions.length / 3 }, (_, index) => {
@@ -53,7 +54,7 @@ export function playCanvasTunnel(host: HTMLDivElement, getPhase: () => TunnelPha
     const appear = Math.min(1, sceneTime * 6);
 
     paint.setTransform(ratio, 0, 0, ratio, 0, 0);
-    paint.fillStyle = '#09051f';
+    paint.fillStyle = background;
     paint.fillRect(0, 0, width, height);
     for (let offset = 0; offset < specks.length; offset += 3) {
       const seed = specks[offset + 2];
@@ -62,7 +63,7 @@ export function playCanvasTunnel(host: HTMLDivElement, getPhase: () => TunnelPha
       const x = ((specks[offset] + driftX + 1) % 1) * width;
       const y = ((specks[offset + 1] + driftY + 1) % 1) * height;
       paint.globalAlpha = appear * (0.27 + 0.45 * seed);
-      paint.fillStyle = seed < 0.55 ? '#9c80ef' : '#8cdcfb';
+      paint.fillStyle = seed < 0.55 ? '#96a6e1' : '#c9e7ff';
       paint.beginPath();
       paint.arc(x, y, 0.55 + 0.85 * seed, 0, 2 * Math.PI);
       paint.fill();
@@ -73,7 +74,7 @@ export function playCanvasTunnel(host: HTMLDivElement, getPhase: () => TunnelPha
       const seed = positions[index * 3 + 2];
       const distance = cameraZ - axial;
       if (distance < 0.65) continue;
-      const turn = angle + axial * 0.13 + sceneTime * 0.19 + opening * 0.85;
+      const turn = angle + axial * 0.13 + sceneTime * 0.08 + opening * 0.22;
       const shimmer = Math.sin(2 * turn - axial * 0.68 + sceneTime) * 0.06;
       const radius = focalPixels * (tunnelRadius + shimmer + (seed - 0.5) * 0.34) / distance;
       let x = centerX + Math.cos(turn) * radius;

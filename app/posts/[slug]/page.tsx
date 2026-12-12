@@ -1,7 +1,28 @@
-import {getPost} from '@/lib/content';
-import {notFound} from 'next/navigation';
-import {getGiscusConfig} from '@/lib/giscus';
-import {Reader} from '@/components/reader';
-export const dynamic='force-dynamic';
-export async function generateMetadata({params}:{params:Promise<{slug:string}>}){const {slug}=await params,p=getPost(slug);return p?{title:p.title,description:p.excerpt||p.content.replace(/[#*`>]/g,'').slice(0,150),alternates:{canonical:'/posts/'+p.slug},openGraph:{title:p.title,description:p.excerpt,type:'article',publishedTime:p.date}}:{title:'Article not found'}}
-export default async function PostPage({params}:{params:Promise<{slug:string}>}){const {slug}=await params,p=getPost(slug);if(!p)notFound();return <Reader post={p} giscus={getGiscusConfig()}/>}
+import { notFound } from 'next/navigation';
+import { Reader } from '@/components/reader';
+import { getPost } from '@/lib/content';
+import { getGiscusConfig } from '@/lib/giscus';
+import bodies from '@/lib/generated/bodies.json';
+
+const markdown: Readonly<Record<string, string>> = bodies;
+
+export const dynamic = 'force-dynamic';
+type PostPageProps = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: PostPageProps) {
+  const post = getPost((await params).slug)?.post;
+  if (!post) return { title: 'Article not found' };
+  const description = post.excerpt;
+  return {
+    title: post.title,
+    description,
+    alternates: { canonical: '/posts/' + post.slug },
+    openGraph: { title: post.title, description, type: 'article', publishedTime: post.date },
+  };
+}
+
+export default async function PostPage({ params }: PostPageProps) {
+  const entry = getPost((await params).slug);
+  if (!entry) notFound();
+  return <Reader {...entry} content={markdown[entry.post.slug]} giscus={getGiscusConfig()} />;
+}

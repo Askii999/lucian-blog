@@ -1,31 +1,20 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { Check, Copy } from 'lucide-react';
-import { copyText } from '@/lib/clipboard';
-import { GlassButton } from './glass-controls';
+import { Copy } from 'lucide-react';
+import { CopyButton } from './copy-button';
 import { useSiteText } from './site-text';
+
+function readCode(button: HTMLButtonElement) {
+  const code = button.closest('.code-wrap')?.querySelector('pre');
+  if (!code) throw new Error('Code block unavailable');
+  return code.textContent;
+}
 
 export function CodeCopy() {
   const label = useSiteText('复制代码');
-  const [copied, setCopied] = useState(false);
-  const timeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timeout.current), []);
-
   return (
-    <GlassButton className="glass-icon" aria-label={label} onClick={async event => {
-      const code = event.currentTarget.parentElement?.querySelector('pre')?.textContent || '';
-      clearTimeout(timeout.current);
-      try {
-        await copyText(code);
-        setCopied(true);
-        clearTimeout(timeout.current);
-        timeout.current = setTimeout(() => setCopied(false), 1800);
-      } catch {
-        setCopied(false);
-      }
-    }}>
-      {copied ? <Check size={15} /> : <Copy size={15} />}
-    </GlassButton>
+    <CopyButton label={label} read={readCode} success="Code copied" failure="Select the code and copy it manually.">
+      <Copy size={15} />
+    </CopyButton>
   );
 }

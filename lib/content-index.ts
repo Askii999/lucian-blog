@@ -1,15 +1,13 @@
-import type { Post } from './types';
+import type { JournalEntry } from './journal-index';
 
-export function indexPosts(posts: readonly Post[]) {
-  const bySlug = new Map(posts.map(post => [post.slug, post]));
-  const published = posts.filter(post => post.published);
+export function indexPosts(posts: readonly JournalEntry[]) {
+  const bySlug = new Map(posts.map((post, index) => [post.slug, {
+    post,
+    newer: posts[index - 1],
+    older: posts[index + 1],
+  }]));
   return {
-    getPosts(all = false): readonly Post[] {
-      return all ? posts : published;
-    },
-    getPost(slug: string, all = false) {
-      const post = bySlug.get(slug);
-      return post && (all || post.published) ? post : undefined;
-    },
+    getPosts: () => posts,
+    getPost: (slug: string) => bySlug.get(slug),
   };
 }

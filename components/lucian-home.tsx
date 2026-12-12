@@ -1,3 +1,5 @@
+import { GlassLink } from './glass-controls';
+import { ArrowRight } from 'lucide-react';
 import { HomeTitleLine } from './blur-heading';
 
 export function LucianHome() {
@@ -8,6 +10,7 @@ export function LucianHome() {
           <HomeTitleLine className="hero-title-line">Hello,</HomeTitleLine>
           <HomeTitleLine className="hero-title-line hero-signature" delay={460}>I’m Lucian.</HomeTitleLine>
         </h1>
+        <GlassLink className="hero-journal" href="/blog">Read the journal <ArrowRight size={18} /></GlassLink>
       </div>
     </section>
   );

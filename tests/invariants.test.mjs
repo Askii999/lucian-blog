@@ -3,6 +3,7 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { indexPosts } from '../lib/content-index.ts';
 import { renderFeed, renderSitemap, xmlText } from '../lib/feed.ts';
+import { articleIntro, compileJournal, journalEntry } from '../scripts/compile-journal.mjs';
 import { cleanTag, collectTags, groupArchive, postTags } from '../lib/journal-index.ts';
 import { assignHeadingIds, headingIds } from '../lib/markdown-headings.ts';
 import {
@@ -11,8 +12,10 @@ import {
 } from '../lib/opening-tunnel-motion.ts';
 import { journalSection, postSection } from '../lib/post-section.ts';
 import { copyText } from '../lib/site-copy.ts';
-import { backingSize } from '../lib/storm-light.mjs';
-import { themeBootstrap } from '../lib/theme-bootstrap.ts';
+import { readFileSync } from 'node:fs';
+import sharp from 'sharp';
+import { landscapeStyle } from '../lib/landscape.ts';
+import { openingSessionKey, themeBootstrap } from '../lib/theme-bootstrap.ts';
 
 function sample(seed) {
   return max => {
@@ -30,6 +33,7 @@ function postsFor(seed) {
     category: next(2) ? '技术手记' : '生活切片',
     tags: ['#Linux', ' # Linux', '# #开发', 'C++', '###', '生活'].filter(() => next(2)),
     date: String(2024 + next(3)) + '-' + ['01', '02', '03', '11'][next(4)] + '-01',
+    content: 'Markdown ' + index,
     published: Boolean(next(2)),
   }));
 }
@@ -37,14 +41,20 @@ function postsFor(seed) {
 test('lists, exact slug lookups, archives, RSS and sitemap agree on publication', () => {
   for (let seed = 1; seed <= 160; seed++) {
     const posts = postsFor(seed);
-    const { getPost, getPosts } = indexPosts(posts);
+    const journal = compileJournal(posts);
+    const { getPost, getPosts } = indexPosts(journal.entries);
     const published = posts.filter(post => post.published);
-    assert.deepEqual(getPosts(), published);
-    assert.deepEqual(getPosts(true), posts);
+    assert.deepEqual(getPosts().map(p => p.slug), published.map(p => p.slug));
+    assert.deepEqual(journal.bodies, Object.fromEntries(published.map(p => [p.slug, p.content])));
+    assert.ok(getPosts().every(entry => !('content' in entry)));
+    for (const [index, post] of published.entries()) {
+      const item = getPost(post.slug);
+      assert.equal(item.newer?.slug, published[index - 1]?.slug);
+      assert.equal(item.older?.slug, published[index + 1]?.slug);
+    }
     assert.equal(getPost('missing'), undefined);
     for (const post of posts) {
-      assert.equal(getPost(post.slug, true), post);
-      assert.equal(getPost(post.slug), post.published ? post : undefined);
+      assert.deepEqual(getPost(post.slug)?.post, post.published ? journalEntry(post) : undefined);
       assert.equal(postSection(post), post.category === '技术手记' ? 'tech' : 'life');
     }
 
@@ -53,7 +63,7 @@ test('lists, exact slug lookups, archives, RSS and sitemap agree on publication'
       assert.ok(posts.every(post => post.date.startsWith(year + '-' + month + '-')));
       return posts;
     }));
-    assert.deepEqual(new Set(entries), new Set(published));
+    assert.deepEqual(new Set(entries), new Set(getPosts()));
     assert.equal(entries.length, published.length);
     for (let index = 1; index < entries.length; index++) {
       const previous = entries[index - 1], current = entries[index];
@@ -197,24 +207,22 @@ test('the wall fills every depth range while the color changes smoothly across b
   }
 });
 
-test('the storm-light backing store stays inside its pixel and dimension budgets', () => {
-  const originalWindow = globalThis.window;
-  try {
-    globalThis.window = { devicePixelRatio: 1 };
-    const sizes = [1, 320, 393, 768, 900, 1080, 1440, 1920, 2160, 2560, 3840, 7680];
-    for (const devicePixelRatio of [0.8, 1, 1.25, 1.5, 2, 3, 4]) {
-      globalThis.window.devicePixelRatio = devicePixelRatio;
-      for (const width of sizes) for (const height of sizes) for (const moving of [false, true]) {
-        const [w, h] = backingSize(width, height, moving);
-        assert.ok(Number.isInteger(w) && w >= 1 && w <= 2560);
-        assert.ok(Number.isInteger(h) && h >= 1 && h <= 2560);
-        assert.ok(w * h <= (moving ? 1_500_000 : 2_500_000), [width, height, devicePixelRatio, moving, w, h].join(', '));
-      }
-    }
-  } finally {
-    if (originalWindow === undefined) delete globalThis.window;
-    else globalThis.window = originalWindow;
+test('both landscape themes have distinct, lightweight images with the same framing', async () => {
+  const ratios = [];
+  const images = new Set();
+  for (const key of ['--dawn', '--night']) {
+    const source = landscapeStyle[key].match(/^url\("([^"]+)"\)$/)[1];
+    const url = new URL(source, 'https://lucian.me.uk');
+    const file = readFileSync('public' + url.pathname);
+    assert.ok(file.length < 200_000, key);
+    const { width, height, format } = await sharp(file).metadata();
+    assert.equal(format, 'webp');
+    assert.ok(width >= 1440 && height >= 810);
+    ratios.push(width / height);
+    images.add(url.pathname);
   }
+  assert.equal(images.size, 2);
+  assert.ok(Math.abs(ratios[0] - ratios[1]) < 0.005);
 });
 
 test('ambient specks cover the center, edges and corners with one sample per viewport cell', () => {
@@ -239,6 +247,43 @@ test('site copy uses own English overrides, including empty values, and preserve
   for (const key of ['constructor', '__proto__', 'toString', 'unset']) {
     assert.equal(copyText(key, {}), key);
     assert.equal(copyText(key, JSON.parse(JSON.stringify({ [key]: { en: 'override' } }))), 'override');
+  }
+});
+
+test('journal entries keep the published metadata and a bounded Unicode preview', () => {
+  for (let length = 0; length <= 250; length++) {
+    const paragraph = '🍃'.repeat(length);
+    const note = { title: 'Title', content: '# Title\n\n' + paragraph + '\n\n', tags: ['#Art', 'Art'], excerpt: '' };
+    const entry = journalEntry(note);
+    assert.equal(entry.excerpt, length > 120 ? '🍃'.repeat(120) + '…' : paragraph);
+    assert.equal('content' in entry, false);
+    assert.deepEqual(entry.tags, ['Art']);
+    assert.ok(entry.minutes >= 1);
+    assert.equal(articleIntro({ ...note, excerpt: 'Custom summary' }), 'Custom summary');
+  }
+});
+
+test('article previews skip fenced code and standalone images, and keep link text', () => {
+  for (const fence of ['~~~', '```']) {
+    const content = [
+      '# Heading', '![image](cover.jpg)', fence + 'js\nconst a = 1;\n\nconst b = 2;\n' + fence,
+      '**Start** with [x](https://example.org/x) and `a*b`.', 'Next paragraph.',
+    ].join('\n\n');
+    assert.equal(articleIntro({ content, excerpt: '' }), 'Start with x and a*b.');
+  }
+});
+
+test('the intro respects the current session and motion choice before hydration', () => {
+  for (const seen of [true, false]) {
+    for (const still of [true, false]) for (const replay of [true, false]) {
+      const document = { documentElement: { dataset: {} } };
+      runInNewContext(themeBootstrap, {
+        document, URLSearchParams, location: { pathname: '/', search: replay ? '?intro=1' : '' },
+        sessionStorage: { getItem: key => key === openingSessionKey && seen ? '1' : null },
+        localStorage: { getItem: key => key === 'still-motion' && still ? 'off' : null },
+      });
+      assert.equal('openingSeen' in document.documentElement.dataset, (seen && !replay) || still);
+    }
   }
 });
 
