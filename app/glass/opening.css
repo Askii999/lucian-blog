@@ -34,6 +34,11 @@ html[data-opening] { overflow: hidden; }
 }
 
 .opening-tunnel canvas { display: block; }
+.opening-action > .box-content {
+  /* Keep the label's padding outside the measured text width. */
+  box-sizing: content-box;
+  margin-inline: 0;
+}
 .opening-begin {
   position: absolute;
   z-index: 1;
@@ -52,20 +57,6 @@ html[data-opening] { overflow: hidden; }
 }
 .opening-experience .opening-begin:focus-visible { outline: none; }
 .opening-begin:focus-visible span { outline: 2px solid #fff; outline-offset: 4px; }
-.opening-launch {
-  position: relative;
-  z-index: 1;
-  animation: opening-launch-pop .48s cubic-bezier(.2, .85, .3, 1.2) both;
-}
-
-@keyframes opening-launch-pop {
-  from { opacity: 0; transform: scale(.76); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-.opening-launch .sls-ball { padding: 0; border: 0; pointer-events: auto; cursor: grab; }
-.opening-launch .sls-ball:active { cursor: grabbing; }
-.opening-launch .sls-band { fill: rgb(255 255 255 / 22%); }
 .opening-experience button:focus-visible { outline: 2px solid #ffffff; outline-offset: 4px; }
 .opening-skip {
   position: absolute;
@@ -80,9 +71,6 @@ html[data-opening] { overflow: hidden; }
   opacity: 0;
 }
 .opening-skip:focus-visible, .opening-skip:hover { opacity: 1; }
-@media (max-width: 374px) {
-  .opening-launch .sls { zoom: .82; }
-}
 @media (prefers-reduced-motion: reduce) {
   .opening-experience { display: none; }
   .site-page[data-opening-page] { visibility: visible; }

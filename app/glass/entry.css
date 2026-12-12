@@ -81,20 +81,6 @@ body.glass-site {
 body.glass-site #main { flex: 1 0 auto; display: flow-root; }
 body.glass-site #main:has(> .glass-hero) { display: flex; }
 button { cursor: pointer; }
-.dot-ring-cursor { position: fixed; z-index: 1000; inset: 0; overflow: clip; pointer-events: none; }
-.dot-ring-cursor-ring, .dot-ring-cursor-dot {
-  position: fixed;
-  top: 0;
-  left: 0;
-  border-radius: 50%;
-  pointer-events: none;
-  will-change: transform;
-}
-.dot-ring-cursor-ring { width: 36px; height: 36px; box-sizing: border-box; border: 1.5px solid #FFFFFF; background: transparent; }
-.dot-ring-cursor-dot { width: 6px; height: 6px; border: 0; background: #FFFFFF; }
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  [data-dot-ring-active] :is(.glass-site, .glass-site *) { cursor: none !important; }
-}
 img { display: block; max-width: 100%; }
 button, a, input { -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
@@ -145,40 +131,6 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 }
 .glass-tabs { display: inline-flex; align-items: center; gap: 2px; isolation: isolate; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); }
 .glass-tabs[data-glass-moving] .glass-selection { opacity: 0; }
-.toolbar-navigation { position: relative; min-width: 0; touch-action: pan-y; user-select: none; }
-.toolbar-lens {
-  position: absolute;
-  z-index: 1;
-  inset: 4px auto 4px 0;
-  border-radius: 999px;
-  pointer-events: none;
-  background: var(--panel-white);
-  box-shadow: 0 2px 7px color-mix(in srgb, var(--charcoal) 15%, transparent);
-  transition: transform .22s var(--ease), width .22s var(--ease), background .18s;
-}
-.toolbar-navigation[data-lens-ready] .glass-selection { visibility: hidden; }
-.toolbar-navigation[data-glass-moving] .toolbar-lens { visibility: hidden; }
-.toolbar-navigation[data-lens-dragging] .toolbar-lens {
-  background: color-mix(in srgb, var(--panel-white) 40%, transparent);
-  box-shadow: inset 0 0 0 1px var(--rim), 0 3px 10px color-mix(in srgb, var(--charcoal) 22%, transparent);
-  backdrop-filter: blur(5px);
-  transition: none;
-}
-.toolbar-navigation .toolbar-tab {
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-height: 38px;
-  padding-inline: clamp(5px, 1.35vw, 17px);
-  border-radius: 999px;
-  font-size: clamp(.7rem, 2.6vw, .93rem);
-  line-height: 1;
-  font-weight: 590;
-  color: var(--quiet);
-  white-space: nowrap;
-}
-.toolbar-navigation .toolbar-tab[aria-current] { color: var(--ink); cursor: grab; }
-.toolbar-navigation[data-lens-dragging] .toolbar-tab { cursor: grabbing; }
 .theme-switch {
   display: grid;
   place-items: center;
@@ -193,10 +145,6 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .theme-switch .liq-well { width: auto; height: auto; background: none; border-radius: 0; box-shadow: none; zoom: .58; }
 .theme-switch .liq-sw[data-on=false] { background: var(--grey); }
 .theme-switch .liq-sw[data-on=false] .liq-thumb { background: var(--white); }
-.glass-header[data-home] .toolbar-navigation {
-  background: color-mix(in srgb, var(--panel) 89%, transparent);
-  backdrop-filter: blur(10px);
-}
 .glass-menu {
   width: max-content;
   min-width: min(190px, 80vw);
@@ -267,41 +215,53 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
   inset: 0;
   background: linear-gradient(90deg, color-mix(in srgb, var(--charcoal) 57%, transparent), transparent 74%);
 }
-/* Real background edges give the reading cards something to refract. */
 .site-page[data-wallpaper='reading'] {
-  --wall-base: var(--grey);
-  --wall-upper: color-mix(in srgb, var(--grey) 94%, var(--white));
-  --wall-upper-edge: color-mix(in srgb, var(--grey) 76%, var(--charcoal));
-  --wall-lower: color-mix(in srgb, var(--grey) 87%, var(--charcoal));
-  --wall-lower-edge: color-mix(in srgb, var(--grey) 82%, var(--charcoal));
-  background-color: var(--paper);
+  --paper: #f3f5f8;
+  --panel: #ebedf1;
+  --panel-white: #fbfcfd;
+  --ink: #202633;
+  --selection: #e5e9ef;
+  --quiet: color-mix(in srgb, var(--ink) 76%, var(--paper));
+  --line: color-mix(in srgb, var(--ink) 16%, var(--paper));
+  --glass: color-mix(in srgb, var(--paper) 75%, transparent);
+  --glass-pop: color-mix(in srgb, var(--paper) 94%, transparent);
+  --wall-base: #c1c8d2;
+  --wall-image: url('/images/reading-wallpaper-light.webp');
+  --wall-wash: linear-gradient(151deg, rgb(237 241 247 / 38%), rgb(236 240 247 / 12%) 48%, rgb(228 233 241 / 28%));
+  --wall-underlay: linear-gradient(145deg, #edf0f4, #9aa4b5 56%, #bfc5cf);
+  background-color: var(--wall-base);
   background-image:
-    radial-gradient(ellipse 78% 29% at -4% 34%, var(--wall-upper) 0%, var(--wall-upper-edge) 98.6%, transparent 100%),
-    radial-gradient(ellipse 76% 33% at 106% 87%, var(--wall-lower) 0%, var(--wall-lower-edge) 98.7%, transparent 100%),
-    linear-gradient(152deg, var(--paper), var(--wall-base));
+    var(--wall-wash),
+    var(--wall-image),
+    var(--wall-underlay);
+  background-position: center;
+  background-size: cover;
   background-repeat: no-repeat;
   background-attachment: fixed;
 }
 [data-theme='dark'] .site-page[data-wallpaper='reading'] {
-  --wall-base: color-mix(in srgb, var(--charcoal) 94%, var(--grey));
-  --wall-upper: color-mix(in srgb, var(--charcoal) 87%, var(--grey));
-  --wall-upper-edge: color-mix(in srgb, var(--charcoal) 71%, var(--grey));
-  --wall-lower: color-mix(in srgb, var(--charcoal) 80%, var(--grey));
-  --wall-lower-edge: color-mix(in srgb, var(--charcoal) 74%, var(--grey));
+  --paper: #17213b;
+  --panel: #23314d;
+  --panel-white: #2c3b58;
+  --ink: #f1f5ff;
+  --selection: #263758;
+  --wall-base: #181f38;
+  --wall-image: url('/images/reading-wallpaper.webp');
+  --wall-wash: linear-gradient(151deg, rgb(8 14 33 / 81%), rgb(15 23 53 / 65%) 50%, rgb(16 17 46 / 74%));
+  --wall-underlay: linear-gradient(145deg, #151c33, #34436a 56%, #514482);
 }
 html:has(.site-page[data-wallpaper='reading']) {
-  background: var(--paper);
-  scrollbar-color: color-mix(in srgb, var(--ink) 43%, var(--paper)) var(--paper);
+  background: #d7dce5;
+  scrollbar-color: #778090 #d7dce5;
+}
+html[data-theme='dark']:has(.site-page[data-wallpaper='reading']) {
+  background: #181f38;
+  scrollbar-color: #7889ad #181f38;
 }
 .site-page[data-wallpaper='reading'] .site-footer {
-  color: var(--quiet);
-  --ink: var(--charcoal);
+  --ink: inherit;
+  color: var(--ink);
   text-shadow: none;
-}
-[data-theme='dark'] .site-page[data-wallpaper='reading'] .site-footer { --ink: var(--white); }
-.reading-glass-card:not([data-glass-ready]) {
-  box-shadow: inset 0 1px 4px color-mix(in srgb, var(--white) 62%, transparent),
-              inset 0 -1px 4px color-mix(in srgb, var(--charcoal) 13%, transparent);
 }
 #main :is(.notes-page, .note-reader) {
   position: relative;

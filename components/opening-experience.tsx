@@ -1,14 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { advanceOpening, tunnelFlightDuration, type OpeningStage, type TunnelPhase } from '@/lib/opening-tunnel-motion';
 import { SlideConfirm } from './bencho/slide-confirm';
-import { Slingshot } from './bencho/slingshot';
 import { HeadingReady, useMotion } from './atmosphere';
 import { StormLight } from './storm-light';
 
 const sessionKey = 'lucian-opening-seen-v2';
+const loadOpeningAction = () => import('./opening-action-button');
+const OpeningActionButton = lazy(loadOpeningAction);
 
 function OpeningTunnel({ phase, onComplete }: { phase: TunnelPhase; onComplete: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -96,9 +97,9 @@ export function OpeningExperience({ children }: { children: ReactNode }) {
   }, [active, enabled, enter, hydrated]);
 
   useEffect(() => {
-    if (!active || !hydrated) return;
-    const target = stage === 'preview' ? '.opening-begin' : stage === 'launch' ? '.sls-ball' : null;
-    if (target) gate.current?.querySelector<HTMLButtonElement>(target)?.focus({ preventScroll: true });
+    if (active && hydrated && stage === 'preview') {
+      gate.current?.querySelector<HTMLButtonElement>('.opening-begin')?.focus({ preventScroll: true });
+    }
   }, [active, hydrated, stage]);
 
   return (
@@ -113,12 +114,15 @@ export function OpeningExperience({ children }: { children: ReactNode }) {
           {stage !== 'confirm' && <OpeningTunnel phase={stage} onComplete={launch} />}
           {stage === 'confirm' && <SlideConfirm label="Slide to explore" onConfirm={() => setStage(current => advanceOpening(current, 'confirm'))} />}
           {stage === 'preview' && (
-            <button type="button" className="opening-begin" onClick={() => setStage(current => advanceOpening(current, 'begin'))}>
+            <button type="button" className="opening-begin" onClick={() => {
+              void loadOpeningAction().catch(() => {});
+              setStage(current => advanceOpening(current, 'begin'));
+            }}>
               <span>Click or tap to begin</span>
             </button>
           )}
           {stage === 'tunnel' && <span className="sr-only" role="status">Travelling through the tunnel</span>}
-          {stage === 'launch' && <div className="opening-launch"><Slingshot onSettled={enter} /></div>}
+          {stage === 'launch' && <Suspense fallback={null}><OpeningActionButton onEnter={enter} /></Suspense>}
           <button type="button" className="opening-skip" onClick={enter}>Skip intro</button>
         </div>
       )}

@@ -20,7 +20,8 @@ function makeWallGeometry() {
 
 export function playOpeningTunnel(host: HTMLDivElement, getPhase: () => TunnelPhase, complete: () => void, recover: () => void) {
   const canvas = document.createElement('canvas');
-  const renderer = new WebGL1Renderer({ canvas, antialias: true, alpha: false });
+  // Sweep samples the tunnel canvas after the browser has composited the current frame.
+  const renderer = new WebGL1Renderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true });
   host.append(canvas);
   const scene = new Scene();
   const camera = new PerspectiveCamera(tunnelFov, 1, 0.1, 400);

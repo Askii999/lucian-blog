@@ -1,10 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useLayoutEffect, useRef, type PointerEvent } from 'react';
 import { useMotion } from './atmosphere';
-import { GlassLens, type GlassLensGesture } from './vendor/liquid-glass/glass-lens';
+import { GlassLens } from './vendor/liquid-glass/glass-lens';
 
 const tabs = [
   { href: '/', label: 'Lucian' },
@@ -14,114 +12,35 @@ const tabs = [
   { href: '/about', label: 'About' },
 ];
 
-type TabBox = { href: string; x: number; width: number };
-type Gesture = { id: number; start: number; border: number; selected: TabBox; boxes: TabBox[]; moved: boolean };
-
-function measureTabs(nav: HTMLElement): TabBox[] {
-  return Array.from(nav.querySelectorAll<HTMLAnchorElement>('[data-glass-option]'), link => ({
-    href: link.getAttribute('href') ?? '',
-    x: link.offsetLeft,
-    width: link.offsetWidth,
-  }));
-}
+const optionClass = 'relative inline-flex cursor-pointer items-center justify-center rounded-full font-semibold whitespace-nowrap select-none ' +
+  'transition-colors duration-200 outline-none [[data-glass-moving]_&]:transition-none focus-visible:ring-2 focus-visible:ring-[#3291FF]';
+const optionSize = 'h-7 px-[clamp(2px,8vw_-_24px,1rem)] text-[11px] min-[360px]:h-8 min-[360px]:text-xs ' +
+  'min-[512px]:h-10 min-[512px]:text-sm';
+const selectedColor = 'text-neutral-900 dark:text-white [[data-glass-traveling]_&]:text-neutral-500 dark:[[data-glass-traveling]_&]:text-neutral-400';
+const optionColor = 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white';
 
 export function HeaderNavigation({ path }: { path: string }) {
-  const router = useRouter();
   const { enabled } = useMotion();
   const active = /^\/(blog|posts|archives|tags)(\/|$)/.test(path) ? '/blog' : path;
-  const rail = useRef<HTMLElement>(null);
-  const lens = useRef<HTMLSpanElement>(null);
-  const glass = useRef<GlassLensGesture>(null);
-  const gesture = useRef<Gesture | null>(null);
-  const suppressClick = useRef(false);
-
-  function place(box: TabBox | undefined) {
-    const pill = lens.current;
-    if (!pill) return;
-    pill.hidden = !box;
-    if (!box) return;
-    pill.style.width = box.width + 'px';
-    pill.style.transform = `translate3d(${box.x}px,0,0)`;
-  }
-
-  useLayoutEffect(() => {
-    const nav = rail.current;
-    if (!nav) return;
-    function sync() {
-      if (gesture.current || !nav) return;
-      place(measureTabs(nav).find(tab => tab.href === active));
-      nav.dataset.lensReady = '';
-    }
-    sync();
-    const resize = new ResizeObserver(sync);
-    resize.observe(nav);
-    return () => resize.disconnect();
-  }, [active]);
-
-  function start(event: PointerEvent<HTMLElement>) {
-    suppressClick.current = false;
-    if (event.button !== 0 || !event.isPrimary || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-    const link = (event.target as Element).closest<HTMLAnchorElement>('[data-glass-option][aria-current]');
-    if (!link) return;
-    const boxes = measureTabs(event.currentTarget);
-    const selected = boxes.find(box => box.href === active);
-    if (!selected) return;
-    gesture.current = { id: event.pointerId, start: event.clientX, border: event.currentTarget.clientLeft, selected, boxes, moved: false };
-    try { link.setPointerCapture(event.pointerId); } catch {}
-    glass.current?.begin();
-  }
-
-  function move(event: PointerEvent<HTMLElement>) {
-    const drag = gesture.current;
-    const pill = lens.current;
-    if (!drag || drag.id !== event.pointerId || !pill) return;
-    const dx = event.clientX - drag.start;
-    if (!drag.moved) {
-      if (Math.abs(dx) < 4) return;
-      drag.moved = true;
-      event.currentTarget.dataset.lensDragging = '';
-    }
-    const first = drag.boxes[0];
-    const last = drag.boxes[drag.boxes.length - 1];
-    const x = Math.max(first.x, Math.min(last.x + last.width - drag.selected.width, drag.selected.x + dx));
-    pill.style.transform = `translate3d(${x}px,0,0)`;
-    glass.current?.move(x + drag.selected.width / 2 + drag.border);
-  }
-
-  function end(event: PointerEvent<HTMLElement>, cancelled = false) {
-    const drag = gesture.current;
-    if (!drag || drag.id !== event.pointerId) return;
-    gesture.current = null;
-    glass.current?.end();
-    delete event.currentTarget.dataset.lensDragging;
-    suppressClick.current = drag.moved;
-    if (!drag.moved) return;
-    const center = drag.selected.x + drag.selected.width / 2 + event.clientX - drag.start;
-    const closest = cancelled ? drag.selected : drag.boxes.reduce((best, box) =>
-      Math.abs(center - box.x - box.width / 2) < Math.abs(center - best.x - best.width / 2) ? box : best, drag.selected);
-    place(closest);
-    if (closest.href !== active) router.push(closest.href);
-  }
 
   return (
-    <nav ref={rail} className="toolbar-navigation glass-tabs" aria-label="Main navigation" data-glass-host
-      onPointerDown={start} onPointerMove={move} onPointerUp={end}
-      onPointerCancel={event => end(event, true)} onLostPointerCapture={event => end(event, true)}
-      onClickCapture={event => {
-        if (!suppressClick.current || event.detail === 0) return;
-        suppressClick.current = false;
-        event.preventDefault();
-        event.stopPropagation();
-      }}>
-      <GlassLens value={active} disabled={!enabled} gestureRef={glass} />
-      <span ref={lens} className="toolbar-lens" aria-hidden="true" data-glass-skip hidden />
-      {tabs.map(({ href, label }) => (
-        <Link key={href} href={href} className="toolbar-tab" data-glass-option="" draggable={false}
-          aria-current={href === active ? (href === path ? 'page' : 'location') : undefined}>
-          {href === active && <span className="glass-selection" data-glass-highlight aria-hidden="true" />}
-          <span className="segment-label">{label}</span>
-        </Link>
-      ))}
+    <nav aria-label="Main navigation" data-glass-host=""
+      className="relative isolate inline-flex items-center gap-1 rounded-full bg-black/[0.05] p-1 dark:bg-white/[0.08]">
+      <GlassLens value={active} orientation="horizontal" disabled={!enabled} />
+      {tabs.map(({ href, label }) => {
+        const selected = href === active;
+        return (
+          <Link key={href} href={href} data-glass-option="" draggable={false}
+            aria-current={selected ? (href === path ? 'page' : 'location') : undefined}
+            className={`${optionClass} ${optionSize} ${selected ? selectedColor : optionColor}`}>
+            {selected && (
+              <span aria-hidden data-glass-highlight=""
+                className="absolute inset-0 rounded-full [[data-glass-moving]_&]:opacity-0 bg-white dark:bg-neutral-700" />
+            )}
+            <span className="relative z-20">{label}</span>
+          </Link>
+        );
+      })}
     </nav>
   );
 }

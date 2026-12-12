@@ -18,6 +18,8 @@ Markdown / JSON → build-time validation and content snapshot → Workers page 
 - `lib/`: content loading, localization, and shared logic.
 
 The glass controls and search use the [Liquid Glass UI registry](https://liquidglass.onemorethink.dev/) under its MIT license.
+Action Button, Sweep, Card, Lens, and their shared renderer use the [upstream 3.4 source](https://github.com/bilalgursen/liquid-glass/tree/03e26e0836357ade7931f55cb4a11cfe9c92076c/src/components/liquid-glass).
+The header uses the Tabs styling with Lens support for native navigation links.
 The appearance toggle adapts [Bencho's MIT Liquid Toggle](https://github.com/cabralorenzo/bencho/tree/2702ce8f983519794a9268bb61abd8c282b66fa7/blocks/liq-toggle).
 
 

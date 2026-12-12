@@ -4,7 +4,8 @@ import {Braces, Coffee} from 'lucide-react';
 import type {Post} from '@/lib/types';
 import {journalSection, postSection, type JournalSection} from '@/lib/post-section';
 import {ArticleRow} from './article-row';
-import {GlassButton, GlassTabs, ReadingGlassCard} from './glass-controls';
+import {GlassButton, GlassTabs} from './glass-controls';
+import {GlassCard} from './vendor/liquid-glass/glass-card';
 import {GlassSearch, type GlassSearchLayer} from './vendor/liquid-glass/glass-search';
 
 const searchOptics = { borderWidth: 1, borderAlpha: 0.42, outlineAlpha: 0, outlineWidth: 0, shadow: 0.14, shadowFlush: false };
@@ -27,7 +28,7 @@ export function Journal({posts,initialSection='all'}:{posts:readonly Post[];init
    value:post.slug,label:post.title,description:post.excerpt||undefined,keywords:[...post.tags,post.content],
   })),
  })),[posts,section]);
- return <ReadingGlassCard className="journal-card"><section className="notes-page journal-page" aria-labelledby="journal-title">
+ return <GlassCard className="journal-card"><section className="notes-page journal-page" aria-labelledby="journal-title">
   <header className="reading-heading"><h1 id="journal-title">Journal</h1></header>
   <div className="journal-controls">
    <GlassTabs value={section} label="Post categories" panel="notes-results" onChange={chooseSection}
@@ -37,5 +38,5 @@ export function Journal({posts,initialSection='all'}:{posts:readonly Post[];init
   </div>
   <div className="notes-list" id="notes-results" role="tabpanel" aria-labelledby={'notes-results-'+section} aria-live="polite" tabIndex={0}>{filtered.slice(0,limit).map(post=><ArticleRow key={post.slug} post={post}/>)}</div>
   {filtered.length>limit&&<GlassButton className="notes-more" aria-controls="notes-results" onClick={()=>setLimit(value=>value+5)}>Show more</GlassButton>}
- </section></ReadingGlassCard>;
+ </section></GlassCard>;
 }

@@ -35,6 +35,13 @@ try{
  }
  const journal=await read('/blog');
  for(const marker of ['role="switch"','role="tablist"','role="tabpanel"','author-card','journal-card','journal-search','Search articles'])assert.ok(journal.includes(marker),marker);
+ assert.match(journal,/<div data-glass-host="[^"]*" class="[^"]*\bauthor-card\b/);
+ assert.match(journal,/<div data-glass-host="[^"]*" class="[^"]*\bjournal-card\b/);
+ for(const path of ['/images/reading-wallpaper-light.webp','/images/reading-wallpaper.webp']){
+  const wallpaper=await fetch(root+path);
+  assert.equal(wallpaper.status,200,path);
+  assert.match(wallpaper.headers.get('content-type'),/^image\/webp\b/);
+ }
  assert.ok(!journal.includes('author-backdrop'));
  assert.ok(!journal.includes('Notes on technology and life'));
  const links=await read('/links');for(const friend of friends){assert.ok(links.includes(friend.avatar));if(friend.avatar.startsWith('/'))assert.equal((await fetch(root+friend.avatar)).status,200);}
@@ -44,14 +51,21 @@ try{
  for(const language of ['en','zh-Hant','zh'])assert.ok((await read('/about',{cookie:'still-language='+language})).includes('<html data-theme="light" lang="en-US"'));
  const explore=await read('/explore');for(const element of ['wire-reading','wire-markdown','wire-palette'])assert.ok(explore.includes(element),element);
  for(const element of ['swipe-carousel','gallery-stage','photo-lens'])assert.ok(!explore.includes(element),element);
- const home=await read('/');for(const marker of ['storm-light-field','toolbar-lens','hero-signature','liq-sw','CC BY-NC-SA 4.0 License','Slide to explore','data-stage="confirm"'])assert.ok(home.includes(marker),marker);
+ const home=await read('/');for(const marker of ['storm-light-field','hero-signature','liq-sw','CC BY-NC-SA 4.0 License','Slide to explore','data-stage="confirm"'])assert.ok(home.includes(marker),marker);
  assert.doesNotMatch(journal, /<div class="opening-experience"/);
  assert.match(await read('/',{cookie:'still-theme=dark'}),/<html data-theme="dark"/);
  for(const marker of ['ascii-wake','home-recent','home-explore','locale-trigger'])assert.ok(!home.includes(marker),marker);
- const homeNav=home.match(/<nav[^>]*class="toolbar-navigation[^"]*"[^>]*>([\s\S]*?)<\/nav>/)?.[1]??'';
- assert.equal((homeNav.match(/data-glass-option=/g)||[]).length,5);
- assert.equal((homeNav.match(/data-glass-highlight=/g)||[]).length,1);
- assert.match(homeNav,/<a[^>]*href="\/"[^>]*aria-current="page"/);
+ const headerPages = [['/', home], ['/blog', journal], ['/explore', explore], ['/links', links], ['/about', about]];
+ for (const [path, html] of headerPages) {
+  const nav = html.match(/<nav[^>]*aria-label="Main navigation"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
+  assert.equal((nav.match(/<canvas\b/g) ?? []).length, 1, path);
+  assert.equal((nav.match(/data-glass-highlight=/g) ?? []).length, 1, path);
+  const options = Array.from(nav.matchAll(/<a\b[^>]*data-glass-option=""[^>]*>/g), ([tag]) => ({
+   href: tag.match(/\bhref="([^"]+)"/)?.[1],
+   current: tag.includes('aria-current="page"'),
+  }));
+  assert.deepEqual(options, headerPages.map(([href]) => ({ href, current: path === href })), path);
+ }
  const feed=await read('/feed.xml');
  const sitemap=await read('/sitemap.xml');
  const expected=posts.map(post=>siteOrigin+'/posts/'+post.slug);

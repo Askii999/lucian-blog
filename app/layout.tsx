@@ -4,7 +4,6 @@ import {cookies} from 'next/headers';
 import {themeBootstrap} from '@/lib/theme-bootstrap';
 import { SiteHeader, SiteFooter } from '@/components/site-shell';
 import { OpeningExperience } from '@/components/opening-experience';
-import { DotRingCursor } from '@/components/dot-ring-cursor';
 import { SiteCopyProvider } from '@/components/site-text';
 import {
   MotionProvider,
@@ -31,7 +30,6 @@ export default async function RootLayout({
       <body className="glass-site">
         <SiteCopyProvider entries={getSiteCopy().entries}>
           <MotionProvider>
-            <DotRingCursor />
             <OpeningExperience>
               <SiteHeader initialTheme={theme}/>
               <main id="main" tabIndex={-1}>{children}</main>
