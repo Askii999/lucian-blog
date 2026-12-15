@@ -1,10 +1,10 @@
-import { landscapeFrame, landscapes } from './landscape.ts';
-import { lakeFragment, lakeVertex } from './lake-shaders.ts';
+import { sceneFrame, landscapes } from './landscape.ts';
+import { bubbleFragment, bubbleVertex, surfaceFragment, surfaceVertex } from './ocean-shaders.ts';
 
-function createProgram(gl: WebGL2RenderingContext) {
+function createProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string) {
   const program = gl.createProgram();
   if (!program) return null;
-  for (const [type, source] of [[gl.VERTEX_SHADER, lakeVertex], [gl.FRAGMENT_SHADER, lakeFragment]] as const) {
+  for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
     const shader = gl.createShader(type);
     if (!shader) {
       gl.deleteProgram(program);
@@ -16,32 +16,39 @@ function createProgram(gl: WebGL2RenderingContext) {
     gl.deleteShader(shader);
   }
   gl.linkProgram(program);
-  if (gl.getProgramParameter(program, gl.LINK_STATUS)) return program;
-  gl.deleteProgram(program);
-  return null;
-}
-
-export function mountLake(host: HTMLElement, unavailable: () => void) {
-  const canvas = document.createElement('canvas');
-  const gl = canvas.getContext('webgl2', {
-    alpha: true, premultipliedAlpha: false, antialias: false, depth: false, powerPreference: 'low-power',
-  });
-  if (!gl) return null;
-  const program = createProgram(gl);
-  const texture = gl.createTexture();
-  if (!program || !texture) {
-    gl.deleteTexture(texture);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
     gl.deleteProgram(program);
     return null;
   }
-  gl.useProgram(program);
+  return {
+    program,
+    crop: gl.getUniformLocation(program, 'crop'),
+    time: gl.getUniformLocation(program, 'time'),
+    night: gl.getUniformLocation(program, 'night'),
+    height: gl.getUniformLocation(program, 'height'),
+  };
+}
+
+export function mountOcean(host: HTMLElement, unavailable: () => void) {
+  const canvas = document.createElement('canvas');
+  const gl = canvas.getContext('webgl2', {
+    alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'low-power',
+  });
+  if (!gl) return null;
+  const surface = createProgram(gl, surfaceVertex, surfaceFragment);
+  const bubbles = createProgram(gl, bubbleVertex, bubbleFragment);
+  const texture = gl.createTexture();
+  if (!surface || !bubbles || !texture) {
+    gl.deleteTexture(texture);
+    if (surface) gl.deleteProgram(surface.program);
+    if (bubbles) gl.deleteProgram(bubbles.program);
+    return null;
+  }
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-  const crop = gl.getUniformLocation(program, 'crop');
-  const time = gl.getUniformLocation(program, 'time');
-  const night = gl.getUniformLocation(program, 'night');
   const root = document.documentElement;
   let image: HTMLImageElement | null = null;
   let ready = false;
@@ -65,21 +72,29 @@ export function mountLake(host: HTMLElement, unavailable: () => void) {
     next = (now - next > interval ? now : next) + interval;
     if (previous) elapsed += Math.min(.1, (now - previous) / 1000);
     previous = now;
-    gl.uniform1f(time, elapsed);
+    gl.disable(gl.BLEND);
+    gl.useProgram(surface.program);
+    gl.uniform1f(surface.time, elapsed);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.enable(gl.BLEND);
+    gl.useProgram(bubbles.program);
+    gl.uniform1f(bubbles.time, elapsed);
+    gl.drawArrays(gl.POINTS, 0, 210);
   };
 
   const resize = () => {
     stop();
     if (!ready || !image || document.hidden || !host.clientWidth || !host.clientHeight) return;
-    const style = getComputedStyle(host);
-    const position = (axis: string) => parseFloat(style.getPropertyValue('--scene-' + axis)) / 100;
-    const view = landscapeFrame(host.clientWidth, host.clientHeight, image.naturalWidth / image.naturalHeight,
-      position('x'), position('y'), window.devicePixelRatio || 1);
+    const view = sceneFrame(host, image);
     if (canvas.width !== view.width) canvas.width = view.width;
     if (canvas.height !== view.height) canvas.height = view.height;
     gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.uniform4fv(crop, view.crop);
+    for (const layer of [surface, bubbles]) {
+      gl.useProgram(layer.program);
+      gl.uniform4fv(layer.crop, view.crop);
+      gl.uniform1f(layer.night, root.dataset.theme === 'dark' ? 1 : 0);
+      if (layer.height) gl.uniform1f(layer.height, canvas.height);
+    }
     draw(performance.now());
   };
 
@@ -96,7 +111,6 @@ export function mountLake(host: HTMLElement, unavailable: () => void) {
       if (image !== photo) return;
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, photo);
       gl.generateMipmap(gl.TEXTURE_2D);
-      gl.uniform1f(night, dark ? 1 : 0);
       ready = true;
       resize();
       canvas.style.opacity = '1';
@@ -125,7 +139,8 @@ export function mountLake(host: HTMLElement, unavailable: () => void) {
       document.removeEventListener('visibilitychange', resize);
       canvas.removeEventListener('webglcontextlost', unavailable);
       gl.deleteTexture(texture);
-      gl.deleteProgram(program);
+      gl.deleteProgram(surface.program);
+      gl.deleteProgram(bubbles.program);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
       canvas.remove();
     },

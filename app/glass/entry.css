@@ -28,8 +28,8 @@
   color-scheme: light;
   --grey: #F1F1F2;
   --charcoal: #17181A;
-  --sky: #bed6f1;
-  --water: #315479;
+  --sky: #85cfe7;
+  --water: #024d82;
   --paper: #f7f9fc;
   --panel: #e9eef5;
   --ink: #102541;
@@ -49,8 +49,8 @@
 
 :root[data-theme=dark] {
   color-scheme: dark;
-  --sky: #091936;
-  --water: #041027;
+  --sky: #092441;
+  --water: #02091a;
   --paper: #101c31;
   --panel: #1d2e49;
   --ink: #f5f8ff;
@@ -131,6 +131,8 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
   --color-neutral-400: #d5e4f9;
   --color-neutral-700: #344e72;
 }
+.glass-header nav { --color-neutral-500: #09233e; background: rgb(228 249 255 / 39%); }
+[data-theme=dark] .glass-header nav { --color-neutral-400: #effaff; background: rgb(2 15 37 / 64%); }
 .glass-header nav a { min-height: 38px; }
 [data-theme=dark] .glass-header nav a { text-shadow: 0 1px 3px rgb(3 13 36 / 50%); }
 .glass-menu {
@@ -172,12 +174,14 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
   padding-top: 62px;
 }
 /* The same image and placement feed both the browser and GlassLayer's DOM snapshot. */
+:root {
+  --scene-x: 50%;
+  --scene-y: 12%;
+}
 .site-page {
   isolation: isolate;
-  --scene-x: 50%;
-  --scene-y: 36%;
   --landscape: var(--dawn);
-  --horizon: linear-gradient(var(--sky), #dae1ee 38%, #759dc4 65%, var(--water));
+  --horizon: linear-gradient(var(--sky), #a1e4f2 28%, #339dc9 59%, var(--water));
   --scene-light: none;
   background-color: var(--sky);
   background-image: var(--scene-light), var(--landscape), var(--horizon);
@@ -188,15 +192,15 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 }
 .site-page[data-wallpaper=home] {
   position: relative;
-  --scene-light: radial-gradient(ellipse 53% 49% at 16% 45%, rgb(233 241 253 / 36%), transparent);
+  --scene-light: radial-gradient(ellipse 50% 42% at 20% 46%, rgb(202 244 255 / 22%), transparent);
 }
-.lake-light {
+.ocean-light {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: -1;
 }
-.lake-light canvas { width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .8s ease; }
+.ocean-light canvas { width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .8s ease; }
 .landscape-toggle {
   position: absolute;
   right: max(12px, env(safe-area-inset-right));
@@ -215,12 +219,9 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .landscape-toggle svg { fill: currentColor; }
 [data-theme=dark] .site-page {
   --landscape: var(--night);
-  --scene-light: none;
-  --horizon: linear-gradient(var(--sky), #354971 44%, #102844 66%, var(--water));
+  --horizon: linear-gradient(var(--sky), #0f3e5f 24%, #041933 54%, var(--water));
 }
-[data-theme=dark] .site-page[data-wallpaper=home] {
-  --scene-light: radial-gradient(ellipse 48% 38% at 25% 44%, rgb(3 13 36 / 23%), transparent);
-}
+[data-theme=dark] .site-page[data-wallpaper=home] { --scene-light: none; }
 .hero-inner { padding-block: 52px; }
 .hero-journal { gap: 15px; margin-top: clamp(10px, 2vh, 24px); }
 .hero-journal svg { transition: transform .26s var(--ease); }
@@ -244,28 +245,27 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .not-found > :is(a,button), #main > .notes-page > a { margin-top: 24px; }
 .not-found h1, #main > .notes-page h1 { font-size: clamp(1.8rem, 6vw, 3.7rem); font-weight: 600; letter-spacing: -.06em; }
 
-@media (min-aspect-ratio: 2/1) {
-  .site-page { --scene-y: 30%; }
-}
 @media (max-aspect-ratio: 1/1) {
-  .site-page { --scene-x: 65%; --scene-y: 50%; }
+  :root { --scene-x: 61%; }
   .site-page[data-wallpaper=home] {
-    --scene-light: linear-gradient(180deg, transparent 24%, rgb(5 21 47 / 47%) 48%, rgb(5 21 47 / 36%) 62%, transparent 81%);
+    --scene-light: linear-gradient(transparent 26%, rgb(1 28 53 / 56%) 47%, rgb(1 28 53 / 42%) 64%, transparent 85%);
   }
-  [data-theme=dark] .site-page[data-wallpaper=home] { --scene-light: none; }
+  [data-theme=dark] .site-page[data-wallpaper=home] {
+    --scene-light: linear-gradient(transparent 28%, rgb(1 12 31 / 42%) 45%, transparent 70%);
+  }
   .glass-hero { padding-top: 24svh; }
   .glass-hero h1 { color: white; text-shadow: 0 2px 14px rgb(4 16 39 / 32%); }
   .hero-inner { padding-block: 34px; padding-inline: 7vw; }
 }
-/* Keep the mountain framed to one screen on iOS, even on a very long article. */
+/* Keep the surface framed to one screen on iOS, even on a very long article. */
 @supports (-webkit-touch-callout: none) {
+  :root { --scene-y: 0%; }
   .site-page {
-    --scene-y: 0%;
     background-attachment: scroll;
     background-size: 100% 100lvh, max(100%, 178lvh) auto, cover;
     background-position-y: top;
   }
-  .lake-light { position: absolute; height: 100lvh; }
+  .ocean-light { position: absolute; height: 100lvh; }
   .site-page[data-wallpaper=reading] {
     --scene-light: linear-gradient(transparent 72%, var(--water));
     background-image: var(--scene-light), var(--landscape), linear-gradient(var(--water), var(--water));

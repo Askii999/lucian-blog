@@ -27,10 +27,10 @@ Run `npm run dev` to regenerate content and start the development server. After 
 The glass controls and search use the [Liquid Glass UI registry](https://liquidglass.onemorethink.dev/) under its MIT license.
 Action Button, Sweep, Card, Lens, and their shared renderer use the [upstream 3.4 source](https://github.com/bilalgursen/liquid-glass/tree/03e26e0836357ade7931f55cb4a11cfe9c92076c/src/components/liquid-glass).
 The header uses the Tabs styling with Lens support for native navigation links.
-The theme button uses GlassButton and the same upstream Sweep as the opening action. The opening slider adapts [Bencho](https://github.com/cabralorenzo/bencho) under its MIT license.
-The home page adds a [WebGL2 lake and sky](lib/lake-shaders.ts) over the photographs. The scene samples the mountains as a reflection map, runs at up to 24 fps and pauses in hidden tabs. The static landscape is used for reading, reduced motion and devices without WebGL2. Open `/?intro=1` to replay the entrance in a returning session with motion enabled.
+The opening GlassActionButton sets the current in motion. The river curls into a two-armed spiral that turns and expands. The same particles then drift toward highlights sampled from the visible ocean wallpaper. Escape and Skip intro go straight to the home page.
+The home page adds [WebGL2 surface reflections, light shafts and rising bubbles](lib/ocean-shaders.ts) to the underwater scene. It runs at up to 24 fps and pauses in hidden tabs. Reading pages, reduced motion and devices without WebGL2 use the static image. Open `/?intro=1` to replay the entrance in a returning session with motion enabled.
 
-The two alpine backgrounds are AI-generated WebP assets. The [landscape module](lib/landscape.ts) pairs each theme with its image. [SiteCard](components/site-card.tsx) adjusts tint and blur to suit the amount of text.
+The daylight and moonlight backgrounds are AI-generated WebP assets. The [landscape module](lib/landscape.ts) pairs each theme with its image. [SiteCard](components/site-card.tsx) adjusts tint and blur to suit the amount of text.
 
 
 ## Friend Links

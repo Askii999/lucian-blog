@@ -1,35 +1,50 @@
 import {
-  BufferGeometry, Float32BufferAttribute, Group, MathUtils, Mesh, PerspectiveCamera,
-  PlaneGeometry, Points, Scene, ShaderMaterial, Uint8BufferAttribute, Vector2, Vector3, WebGL1Renderer,
+  AdditiveBlending, BufferGeometry, Float32BufferAttribute, MathUtils, Mesh, Camera,
+  LinearFilter, PlaneGeometry, Points, Scene, ShaderMaterial, Texture, Uint8BufferAttribute, Vector2, Vector3, Vector4, WebGL1Renderer,
 } from 'three';
-import { trackTunnelPointer, tunnelBackground, tunnelFlight, tunnelFlightDuration, tunnelFov, tunnelMouthZ, tunnelParticles, tunnelRadius, tunnelSpecks, type TunnelPhase } from './opening-tunnel-motion';
+import { landscapes, sceneFrame } from './landscape';
+import { driveTunnel, smooth, surfaceLight, trackTunnelPointer, tunnelFlight, tunnelParticles, tunnelSpecks, type FlightStart } from './opening-tunnel-motion';
+import { sampleSurface } from './opening-surface';
 import { backdropFragment, moteFragment, moteVertex, wallFragment, wallVertex } from './opening-tunnel-shaders';
 
 const pixelBudget = 4_500_000;
-const limit = (value: number) => MathUtils.clamp(value, 0, 1);
-const rgb = (hex: number) => new Vector3((hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255);
 const particleSurface = { transparent: true, depthWrite: false, depthTest: false };
 
 function makeWallGeometry() {
-  const { positions, colors } = tunnelParticles(100_000, 26_000);
+  const { positions, colors, ribbon } = tunnelParticles(24_000, 6_000);
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('ribbon', new Float32BufferAttribute(ribbon, 3));
   geometry.setAttribute('bandColor', new Uint8BufferAttribute(colors, 3, true));
-  return geometry;
+  const landing = new Float32BufferAttribute(new Float32Array(positions.length), 3);
+  geometry.setAttribute('landing', landing);
+  return { geometry, landing, positions };
 }
 
-export function playOpeningTunnel(host: HTMLDivElement, getPhase: () => TunnelPhase, complete: () => void, recover: () => void) {
+export function playOpeningTunnel(host: HTMLDivElement, start: FlightStart, recover: () => void) {
   const canvas = document.createElement('canvas');
-  // Sweep samples the tunnel canvas after the browser has composited the current frame.
+  // The glass button samples the last painted frame while idle.
   const renderer = new WebGL1Renderer({ canvas, antialias: false, alpha: false, preserveDrawingBuffer: true });
   host.append(canvas);
   const scene = new Scene();
-  const camera = new PerspectiveCamera(tunnelFov, 1, 0.1, 400);
+  const camera = new Camera();
 
+  const photo = new Image();
+  const water = new Texture(photo);
+  water.flipY = false;
+  water.generateMipmaps = false;
+  water.minFilter = LinearFilter;
+  const ocean = {
+    iTime: { value: 0 }, uAspect: { value: 1 }, uSurface: { value: 0 }, uProgress: { value: 0 },
+    uFlow: { value: 0 },
+    uCurrent: { value: new Vector4() },
+    uPhoto: { value: water }, uReady: { value: 0 }, uCrop: { value: new Vector4(0, 0, 1, 1) },
+    uSun: { value: new Vector2(.655, .15) },
+  };
   const backdropGeometry = new PlaneGeometry(2, 2);
   const backdropMaterial = new ShaderMaterial({
     depthTest: false, depthWrite: false,
-    uniforms: { iTime: { value: 0 }, uBg: { value: rgb(tunnelBackground) } },
+    uniforms: ocean,
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: backdropFragment,
   });
@@ -38,26 +53,26 @@ export function playOpeningTunnel(host: HTMLDivElement, getPhase: () => TunnelPh
   scene.add(backdrop);
 
   const wallUniforms = {
-    uTime: { value: 0 }, uAppear: { value: 0 },
+    uTime: ocean.iTime, uAppear: { value: 0 },
     uFocalPixels: { value: 1 }, uMaxPointPixels: { value: 8 },
-    uSwirl: { value: 0.27 }, uRadius: { value: tunnelRadius }, uPointer: { value: new Vector2() },
-    uAspect: { value: 1 }, uActivity: { value: 0 },
+    uProgress: ocean.uProgress, uPointer: { value: new Vector2() },
+    uAspect: ocean.uAspect, uActivity: { value: 0 },
+    uMapped: { value: 0 }, uCurrent: ocean.uCurrent, uSun: ocean.uSun,
   };
-  const wallGeometry = makeWallGeometry();
+  const { geometry: wallGeometry, landing, positions } = makeWallGeometry();
   const wallMaterial = new ShaderMaterial({
-    ...particleSurface, uniforms: wallUniforms, vertexShader: wallVertex, fragmentShader: wallFragment,
+    ...particleSurface, blending: AdditiveBlending, uniforms: wallUniforms, vertexShader: wallVertex, fragmentShader: wallFragment,
   });
   const wall = new Points(wallGeometry, wallMaterial);
   wall.frustumCulled = false;
-  const tunnel = new Group();
-  tunnel.add(wall);
-  scene.add(tunnel);
+  scene.add(wall);
 
   const moteGeometry = new BufferGeometry();
   moteGeometry.setAttribute('position', new Float32BufferAttribute(tunnelSpecks(36, 24), 3));
   const moteUniforms = {
-    uTime: { value: 0 }, uAppear: { value: 0 }, uPixelRatio: { value: 1 },
-    uPointer: wallUniforms.uPointer, uColor: { value: rgb(0xc9e7ff) },
+    uTime: ocean.iTime, uAppear: { value: 0 }, uPixelRatio: { value: 1 },
+    uFlow: ocean.uFlow,
+    uPointer: wallUniforms.uPointer, uColor: { value: new Vector3(.8, .97, 1) },
   };
   const moteMaterial = new ShaderMaterial({
     ...particleSurface, uniforms: moteUniforms, vertexShader: moteVertex, fragmentShader: moteFragment,
@@ -72,33 +87,30 @@ export function playOpeningTunnel(host: HTMLDivElement, getPhase: () => TunnelPh
   const [, maxPointSize] = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array;
   const bufferSize = new Vector2();
 
-  let frame = 0;
-  let elapsed = 0;
-  let sceneTime = 0;
-  let flightTime = getPhase() === 'launch' ? tunnelFlightDuration : 0;
-  let last = 0;
-
+  let mapped = false;
+  let photoAge = 0;
   const { pointer, dispose: stopTracking } = trackTunnelPointer(host);
-  function paint(delta: number, ambientSpeed: number) {
-    const { opening, depth } = tunnelFlight(flightTime, camera.aspect);
+  function paint(flightTime: number, sceneTime: number, delta: number) {
+    const { progress, wall: intensity, surface, flow, curl, spin, zoom, rise } = tunnelFlight(flightTime);
     const cursor = wallUniforms.uPointer.value;
     const follow = 1 - 0.86 ** (delta * 60);
     cursor.x = MathUtils.lerp(cursor.x, pointer.x, follow);
     cursor.y = MathUtils.lerp(cursor.y, pointer.y, follow);
 
-    const steer = 1 - 0.65 * opening;
-    camera.position.set(cursor.x * 0.12 * steer, cursor.y * 0.12 * steer, tunnelMouthZ + depth);
-    camera.lookAt(cursor.x * 0.6 * steer, cursor.y * 0.6 * steer, camera.position.z - 12);
-    camera.updateMatrixWorld();
-
-    tunnel.rotation.z += delta * ambientSpeed * (0.10 - opening * 0.05);
-    wallUniforms.uTime.value = sceneTime;
-    wallUniforms.uAppear.value = limit(elapsed / 0.42);
-    wallUniforms.uSwirl.value = 0.24 * (1 + opening * 0.55);
+    // A late image decode must not teleport a moving current onto the surface.
+    if (photo.complete && photo.naturalWidth) photoAge += delta;
+    ocean.uReady.value = smooth(0, .65, photoAge);
+    wallUniforms.uMapped.value = mapped ? ocean.uReady.value : 0;
+    const steer = 1 - smooth(0, .24, progress);
+    wall.visible = intensity > 0;
+    wallUniforms.uAppear.value = intensity;
+    ocean.uProgress.value = progress;
+    ocean.uCurrent.value.set(curl, spin, zoom, rise);
+    ocean.uFlow.value = flow;
     wallUniforms.uActivity.value = MathUtils.lerp(wallUniforms.uActivity.value, pointer.active ? steer : 0, follow);
-    moteUniforms.uTime.value = sceneTime;
-    moteUniforms.uAppear.value = wallUniforms.uAppear.value;
-    backdropMaterial.uniforms.iTime.value = sceneTime;
+    moteUniforms.uAppear.value = (1 - surface) * (1 - .45 * intensity);
+    ocean.iTime.value = sceneTime;
+    ocean.uSurface.value = surface;
     renderer.render(scene, camera);
   }
 
@@ -108,39 +120,38 @@ export function playOpeningTunnel(host: HTMLDivElement, getPhase: () => TunnelPh
     const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(pixelBudget / (width * height)), maxWidth / width, maxHeight / height);
     renderer.setDrawingBufferSize(width, height, ratio);
     renderer.getDrawingBufferSize(bufferSize);
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
-    wallUniforms.uAspect.value = camera.aspect;
-    wallUniforms.uFocalPixels.value = bufferSize.y / (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)));
-    wallUniforms.uMaxPointPixels.value = Math.min(maxPointSize, 10 * ratio, Math.max(3, bufferSize.y * 0.011));
+    ocean.uAspect.value = width / height;
+    if (photo.naturalWidth && host.clientWidth && host.clientHeight) {
+      const { crop } = sceneFrame(host, photo);
+      const sun = surfaceLight(crop);
+      if (!mapped || !ocean.uCrop.value.equals(new Vector4().fromArray(crop))) {
+        mapped = sampleSurface(photo, crop, positions, landing.array as Float32Array);
+        landing.needsUpdate = true;
+      }
+      ocean.uCrop.value.fromArray(crop);
+      ocean.uSun.value.set(sun.x, sun.y);
+    }
+    wallUniforms.uFocalPixels.value = bufferSize.y * 1.207;
+    wallUniforms.uMaxPointPixels.value = Math.min(maxPointSize, 56 * ratio);
     moteUniforms.uPixelRatio.value = ratio;
   }
 
-  function tick(now: number) {
-    frame = requestAnimationFrame(tick);
-    const phase = getPhase();
-    const flying = phase === 'tunnel' && flightTime < tunnelFlightDuration;
-    if (!flying && last && now - last < 32) return;
-    const actual = last ? (now - last) / 1000 : 0;
-    const delta = Math.min(0.075, actual);
-    const ambientSpeed = flying ? 1 : 0.42;
-    last = now;
-    elapsed += Math.min(0.25, actual);
-    sceneTime += delta * ambientSpeed;
-    if (flying) flightTime = Math.min(tunnelFlightDuration, flightTime + Math.min(0.25, actual));
-    else if (phase === 'launch') flightTime = tunnelFlightDuration;
-    paint(delta, ambientSpeed);
-    if (flying && flightTime === tunnelFlightDuration) complete();
-  }
+  photo.onload = () => {
+    water.needsUpdate = true;
+    resize();
+  };
+  photo.src = document.documentElement.dataset.theme === 'dark' ? landscapes.dark : landscapes.light;
 
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   resize();
   canvas.addEventListener('webglcontextlost', recover);
-  frame = requestAnimationFrame(tick);
+  const stop = driveTunnel(start, paint);
 
   return () => {
-    cancelAnimationFrame(frame);
+    stop();
+    photo.onload = null;
+    water.dispose();
     observer.disconnect();
     stopTracking();
     canvas.removeEventListener('webglcontextlost', recover);

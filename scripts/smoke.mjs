@@ -72,7 +72,10 @@ try{
  const explore=await read('/explore');for(const element of ['wire-reading','wire-markdown','wire-palette'])assert.ok(explore.includes(element),element);
  assert.equal((explore.match(/<button[^>]*class="experiment-block-art"/g) ?? []).length, 3);
  for(const element of ['swipe-carousel','gallery-stage','photo-lens'])assert.ok(!explore.includes(element),element);
- const home=await read('/');for(const marker of ['hero-journal','hero-signature','theme-switch','CC BY-NC-SA 4.0 License','Slide to explore','data-stage="confirm"'])assert.ok(home.includes(marker),marker);
+ const home=await read('/');for(const marker of ['hero-journal','hero-signature','theme-switch','CC BY-NC-SA 4.0 License','get started','data-stage="idle"','Skip intro'])assert.ok(home.includes(marker),marker);
+ assert.doesNotMatch(home,/Slide to explore|slide-confirm/);
+ assert.doesNotMatch(home, /<button\b[^>]*\bautofocus\b/i);
+ assert.equal((home.match(/<button[^>]*class="[^"]*\bopening-action\b/g) ?? []).length,1);
  assert.match(home, /<a(?=[^>]*hero-journal)(?=[^>]*data-glass-host)(?=[^>]*href="\/blog")[^>]*>/);
  assert.doesNotMatch(journal, /<div class="opening-experience"/);
  const night = await read('/', { cookie: 'still-theme=dark' });

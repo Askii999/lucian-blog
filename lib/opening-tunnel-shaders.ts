@@ -1,14 +1,42 @@
+import { tunnelEntranceZ } from './opening-tunnel-motion.ts';
+
 export const backdropFragment = `
-uniform float iTime;
-uniform vec3 uBg;
+uniform float uAspect, uSurface;
+uniform vec2 uSun;
+uniform vec4 uCurrent;
+uniform float iTime, uReady, uProgress, uFlow;
+uniform vec4 uCrop;
+uniform sampler2D uPhoto;
 varying vec2 vUv;
 void main() {
-  vec2 uv = vUv * 2.0 - 1.0;
-  float corners = smoothstep(0.25, 1.5, length(uv));
-  float drift = 0.5 + 0.5 * sin(uv.x * 2.1 + uv.y * 1.3 + iTime * 0.33);
-  vec3 bg = uBg * (1.0 - 0.36 * corners) + vec3(0.009, 0.012, 0.026) * corners * drift;
-  float glow = exp(-3.8 * dot(uv, uv));
-  bg += glow * vec3(0.038, 0.062, 0.098);
+  vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+  vec2 ratio = vec2(uAspect, 1.);
+  vec2 ray = (uv - uSun) * ratio;
+  float angle = ray.x / max(.18, ray.y + .27);
+  float shafts = .52 + .23 * sin(angle * 15. + iTime * .42)
+                     + .16 * sin(angle * 29. - iTime * .61)
+                     + .09 * sin(angle * 67. + iTime * .27);
+  float cone = exp(-1.9 * abs(angle + .4)) * smoothstep(-.12, .19, ray.y);
+  vec3 bg = vec3(.001, .019, .068) + vec3(.02, .21, .31) * exp(-2.9 * length(ray));
+  bg += vec3(.035, .30, .38) * shafts * cone * (1. - uv.y);
+
+  // Keep the photograph registered with the home page throughout the fade.
+  vec3 photo = texture2D(uPhoto, uCrop.xy + uv * uCrop.zw).rgb;
+  // The first visible detail is the sunlit foam. The deep water fills in
+  // behind it as the grains settle into the corresponding photographic detail.
+  float crest = smoothstep(.38, .91, photo.g) * (1. - smoothstep(.2, .7, uv.y));
+  float reveal = mix(uSurface, smoothstep(.49, .86, uProgress), crest);
+  bg *= .26 + .5 * uFlow + .24 * uSurface;
+  bg += photo * vec3(.06, .09, .12) * uReady * (1. - uv.y);
+  // The heart of the current catches the same light as the water above.
+  vec2 center = mix(vec2(.5), uSun, uCurrent.w);
+  vec2 q = abs((uv - center) * ratio) / min(1., uAspect * 1.55);
+  float d = length(q);
+  float gleam = smoothstep(.12, .33, uProgress) * (1. - smoothstep(.42, .59, uProgress));
+  bg += gleam * (vec3(.03, .24, .39) * exp(-d * 6.)
+      + vec3(.16, .79, 1.) * (exp(-d * 43.) + .54 * exp(-q.x * 28. - q.y * 380.))
+      + vec3(1., .96, .86) * 1.6 * exp(-d*d*9200.));
+  bg = mix(bg, photo, uReady * reveal);
   // A stable sub-level dither keeps dark gradients smooth at 8-bit output.
   float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
   gl_FragColor = vec4(bg + dither / 255.0, 1.0);
@@ -16,102 +44,128 @@ void main() {
 `;
 
 export const wallVertex = `
-attribute vec3 bandColor;
-uniform float uTime; uniform float uSwirl; uniform float uRadius;
-uniform float uFocalPixels; uniform float uMaxPointPixels;
-uniform vec2 uPointer; uniform float uAspect; uniform float uActivity;
-varying float vOpacity; varying float vPointSize; varying vec3 vColor;
+uniform float uAspect, uProgress, uMapped;
+uniform vec4 uCurrent;
+uniform vec2 uSun;
+attribute vec3 bandColor, landing, ribbon;
+uniform float uTime;
+uniform float uFocalPixels, uMaxPointPixels, uActivity;
+uniform vec2 uPointer;
+varying float vOpacity;
+varying vec3 vColor;
+varying vec2 vAxis;
+varying vec2 vShape;
 
-// Simplex noise from the supplied tunnel shader.
-vec4 permute(vec4 x){return mod(((x*34.0)+1.0)*x, 289.0);}
-vec4 taylorInvSqrt(vec4 r){return 1.79284291400159 - 0.85373472095314 * r;}
-float snoise(vec3 v){
-  const vec2 C = vec2(1.0/6.0, 1.0/3.0); const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
-  vec3 i = floor(v + dot(v, C.yyy)); vec3 x0 = v - i + dot(i, C.xxx);
-  vec3 g = step(x0.yzx, x0.xyz); vec3 l = 1.0 - g;
-  vec3 i1 = min(g.xyz, l.zxy); vec3 i2 = max(g.xyz, l.zxy);
-  vec3 x1 = x0 - i1 + 1.0 * C.xxx; vec3 x2 = x0 - i2 + 2.0 * C.xxx; vec3 x3 = x0 - 1.0 + 3.0 * C.xxx;
-  i = mod(i, 289.0);
-  vec4 p = permute(permute(permute(i.z + vec4(0.0, i1.z, i2.z, 1.0)) + i.y + vec4(0.0, i1.y, i2.y, 1.0)) + i.x + vec4(0.0, i1.x, i2.x, 1.0));
-  float n_ = 1.0/7.0; vec3 ns = n_ * D.wyz - D.xzx;
-  vec4 j = p - 49.0 * floor(p * ns.z *ns.z);
-  vec4 x_ = floor(j * ns.z); vec4 y_ = floor(j - 7.0 * x_);
-  vec4 x = x_ *ns.x + ns.yyyy; vec4 y = y_ *ns.x + ns.yyyy; vec4 h = 1.0 - abs(x) - abs(y);
-  vec4 b0 = vec4(x.xy, y.xy); vec4 b1 = vec4(x.zw, y.zw);
-  vec4 s0 = floor(b0)*2.0 + 1.0; vec4 s1 = floor(b1)*2.0 + 1.0; vec4 sh = -step(h, vec4(0.0));
-  vec4 a0 = b0.xzyw + s0.xzyw*sh.xxyy; vec4 a1 = b1.xzyw + s1.xzyw*sh.zzww;
-  vec3 p0 = vec3(a0.xy,h.x); vec3 p1 = vec3(a0.zw,h.y); vec3 p2 = vec3(a1.xy,h.z); vec3 p3 = vec3(a1.zw,h.w);
-  vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2, p2), dot(p3,p3)));
-  p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
-  vec4 m = max(0.5 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0); m = m * m;
-  return 42.0 * dot(m*m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
-}
 void main() {
-  float angle = position.x;
-  float axial = position.y;
+  float longitude = position.x / 3.141593 - 1.;
   float seed = position.z;
-  float ripple = axial * 0.36 + angle * 1.8 + uTime * 0.5;
-  vec3 sampleAt = vec3(cos(angle), sin(angle), axial * 0.23) * 1.62;
-  sampleAt.z += uTime * 0.26;
-  float coarse = snoise(sampleAt);
-  float detail = snoise(sampleAt * 2.05 + vec3(0.9, 1.4, 2.1));
+  float grain = fract(seed * 137.57);
+  float tint = fract(seed * 739.21);
+  float size = fract(seed * 89.71);
+  float depth = ${tunnelEntranceZ} - position.y;
+  float tide = uTime * .43;
+  float drift = sin(tide + longitude * 9. + depth * .13);
+  float wander = sin(grain * 43. + tide + 3. * longitude);
 
-  float spread = smoothstep(-22.0, -7.0, axial);
-  float throat = smoothstep(-22.0, -11.0, axial) * (1.0 - smoothstep(5.0, 15.0, axial));
-  float theta = angle + axial * 0.13 + uSwirl * (0.77 * coarse + 0.23 * sin(ripple));
-  float seam = axial * 0.9 - theta * 1.05 + uTime * 0.4 + 0.76 * coarse;
-  float ridge = smoothstep(0.28, 1.0, 0.5 + 0.5 * cos(seam));
-  float radius = uRadius + mix(0.55, 1.0, spread) * (0.18 * coarse + 0.06 * detail + 0.075 * sin(ripple + coarse));
-  radius += 0.07 * throat * sin(seam);
-  radius += (fract(seed * 97.83) - 0.5) * mix(0.18, 0.34, spread);
-  axial += (fract(seed * 137.57) - 0.5) * 0.24 + 0.17 * detail;
-  vec4 mvPosition = modelViewMatrix * vec4(radius * sin(theta), -radius * cos(theta), axial, 1.0);
+  // A foreshortened shoal. The far edge catches the light and the nearby
+  // plankton hangs below it. Keep the same point identities as it rolls up.
+  float scale = min(1., uAspect * 1.55);
+  float x = longitude * .6 - .23;
+  float shoal = 1. - exp(-34. * x*x);
+  float height = .22 * shoal + .045 * sin(11.*x) + .021 * drift;
+  float scatter = pow(seed, 3.) * (.13 + .27 * exp(-.15 * depth));
+  height += scatter + .015 * wander + .076 * (grain - .5) * seed;
+  height += shoal * (.038 * sin(12.*x - tide + depth * .085) + .044 * sin(6.*x + tide));
+  vec2 aspect = vec2(uAspect, 1.);
+  float startY = .515 + .095 * (1. - smoothstep(.54, 1.16, uAspect));
+  vec2 shelf = vec2((longitude * .6 + .014 * drift) * uAspect, .5 - startY - height * scale);
 
-  float glint = 0.36 * throat * ridge * seed;
-  vColor = mix(bandColor * mix(0.86, 1.0, seed), vec3(0.93, 0.97, 1.0), glint);
+  // The middle of the ribbon rises first so the bend stays on the glint.
+  float layer = clamp(depth / 40., 0., 1.);
+  float extent = abs(longitude);
+  float curl = uCurrent.x;
+  float spin = uCurrent.y;
+  float zoom = uCurrent.z;
+  float rise = uCurrent.w;
+  float foreground = pow(1. - layer, 7.);
+  float pitch = ribbon.y + .23 * drift + .34 * scatter;
+  float angle = curl * (.54 + .46 * curl) * pitch + 1.43 * spin;
+  vec2 arm = vec2(ribbon.x, .16 * scatter + .02 * wander) * scale;
+  vec2 pos = mix(shelf, arm, curl);
+  pos.y = mix(pos.y, arm.y, ribbon.z * smoothstep(0., .8, curl));
+  pos = mat2(cos(angle), sin(angle), -sin(angle), cos(angle)) * pos;
+  float lift = smoothstep(.21, .40, uProgress) * foreground;
+  float wide = smoothstep(.56, 1.48, uAspect);
+  float gather = 1. - 1.06 * curl * (1. - curl);
+  pos *= gather + (.22 * wide - .16) * curl + 1.2 * lift + zoom * (.98 + .26 * foreground);
+  float loose = .19 * lift + zoom * (.03 + .46 * foreground + .48 * seed * seed);
+  pos += loose * scale * vec2(.41 * wander, .61 * (tint - .5));
+  vec2 screen = mix(vec2(.5), uSun, rise) + pos * vec2(1., -1.) / aspect;
+  float settle = smoothstep(.45, .735, uProgress + .085 * (layer - .5) + .09 * (grain - .5)) * uMapped;
+  // Fine movement remains after landing. The sunlit edges drift less than
+  // suspended flecks in the darker water.
+  vec2 eddy = vec2(.009 * sin(tide * 2. + landing.y * 12. + grain), .006 * wander);
+  screen = mix(screen, landing.xy + eddy * (1. - landing.z), settle);
+  vec2 ndc = (screen - .5) * vec2(2., -2.);
+  vec2 offset = (ndc - uPointer) * aspect;
+  float push = (1. - smoothstep(.018, .34, length(offset))) * uActivity * .065;
+  ndc += offset / max(.035, length(offset)) * push / aspect;
+  gl_Position = vec4(ndc, 0., 1.);
 
-  float distance = -mvPosition.z;
-  float worldSize = mix(0.008, 0.023, fract(seed * 53.43)) * (1.0 + 0.18 * throat);
-  float projectedSize = uFocalPixels * worldSize / max(distance, 0.1);
-  vPointSize = clamp(projectedSize, 1.0, uMaxPointPixels);
-  float subpixelCoverage = pow(min(1.0, projectedSize / vPointSize), 0.9);
-  vOpacity = mix(0.66, 0.96, seed) * subpixelCoverage * smoothstep(0.18, 0.85, distance);
-  gl_PointSize = vPointSize;
+  vec2 direction = mix(pos * vec2(1., -1.), (landing.xy - screen) * aspect, rise * uMapped);
+  vAxis = length(direction) > .001 ? normalize(direction) : vec2(1., 0.);
+  float bright = pow(size, 42.);
+  float focus = clamp(uFocalPixels / 900., .72, 2.4);
+  float spiral = curl * (1. - rise);
+  float diameter = (.62 + .97 * grain + 3.8 * bright) * focus * (1. + spiral * (.09 + 1.09 * lift + .16 * zoom));
+  diameter *= 1. - .32 * settle;
+  float trail = loose * (.46 + .56 * grain) * (1. - settle);
+  float width = clamp(diameter * (2.1 + 4.6 * bright), 2., uMaxPointPixels);
+  gl_PointSize = min(uMaxPointPixels, width * (1. + trail));
+  vShape = vec2(gl_PointSize / width, width / max(.9, diameter));
 
-  vec4 clip = projectionMatrix * mvPosition;
-  if (uActivity > 0.001 && clip.w > 0.18) {
-    vec2 aspect = vec2(uAspect, 1.0);
-    vec2 offset = (clip.xy / clip.w - uPointer) * aspect;
-    float cursorDistance = length(offset);
-    float push = (1.0 - smoothstep(0.018, 0.34, cursorDistance)) * uActivity * 0.13;
-    clip.xy += offset / max(0.035, cursorDistance) * push * clip.w / aspect;
-  }
-  gl_Position = clip;
+  vec3 water = mix(bandColor, vec3(.04, .8, .83), .41);
+  vec3 spark = tint < .075 ? vec3(1., .58, .23) : tint < .55 ? vec3(.15, .53, 1.) : vec3(.22, .94, .89);
+  water = mix(water, spark, spiral);
+  vColor = mix(water, vec3(.77, .97, 1.), .22 * tint * (1. - spiral) + .68 * settle * landing.z);
+  float pulse = .86 + .14 * sin(tide * 3. + seed * 160.);
+  float brightness = (.26 + .78 * grain + 1.5 * bright) * pulse;
+  float glint = mix(.9 + .1 * drift, .36 + .84 * landing.z, settle);
+  vOpacity = brightness * glint * mix(1., .55, seed) * mix(.48, 1., smoothstep(.42, 1.56, uAspect));
+  vOpacity *= mix(1., smoothstep(0., .96, 1. - extent * .82), spiral);
+  vOpacity *= 1. - .44 * smoothstep(.44, .64, uProgress) * (1. - settle);
+  vOpacity *= min(1., diameter) / (1. + .4 * trail);
 }
 `;
 
 export const wallFragment = `
 uniform float uAppear;
-varying float vOpacity; varying float vPointSize; varying vec3 vColor;
+varying float vOpacity;
+varying vec3 vColor;
+varying vec2 vAxis;
+varying vec2 vShape;
 void main() {
-  float radius = length(gl_PointCoord - 0.5);
-  if (radius > 0.5) discard;
-  float edge = min(0.24, 0.53 / vPointSize);
-  float core = 1.0 - smoothstep(0.425 - edge, min(0.5, 0.425 + edge), radius);
-  float halo = 0.11 * (1.0 - smoothstep(0.31, 0.5, radius));
-  gl_FragColor = vec4(vColor, (core + halo * (1.0 - core)) * vOpacity * uAppear);
+  vec2 p = gl_PointCoord * 2. - 1.;
+  vec2 local = vec2(dot(p, vAxis), dot(p, vec2(-vAxis.y, vAxis.x)) * vShape.x);
+  float d = dot(local, local);
+  float core = exp(-1.65 * d * vShape.y * vShape.y);
+  float halo = .18 * exp(-5. * d);
+  vec3 light = vColor * (core + halo) + vec3(.38 * core * core);
+  gl_FragColor = vec4(light * vOpacity * uAppear, 1.);
 }
 `;
 
 export const moteVertex = `
-uniform float uTime; uniform float uPixelRatio; uniform vec2 uPointer;
+uniform float uTime, uPixelRatio, uFlow;
+uniform vec2 uPointer;
 varying float vSeed;
 void main() {
   float seed = position.z;
-  vec2 drift = vec2(0.018 * sin(uTime * 0.41 + seed * 17.0), 0.024 * cos(uTime * 0.34 + seed * 11.0));
+  vec2 drift = vec2(.018 * sin(uTime * .72 + seed * 17.), uTime * (.014 + .066 * seed * seed));
   vec2 point = fract(position.xy + drift + vec2(uPointer.x, -uPointer.y) * 0.008);
-  gl_Position = vec4(point.x * 2.0 - 1.0, 1.0 - point.y * 2.0, 0.0, 1.0);
-  gl_PointSize = max(1.0, (1.15 + 1.7 * seed) * uPixelRatio);
+  vec2 pos = (point * 2. - 1.) * vec2(1., -1.);
+  gl_Position = vec4(pos * (1. + .26 * uFlow * seed), 0., 1.);
+  gl_PointSize = max(1., (1.15 + 1.6 * seed + 8. * pow(seed, 30.)) * uPixelRatio);
   vSeed = seed;
 }
 `;
@@ -120,10 +174,13 @@ export const moteFragment = `
 uniform vec3 uColor; uniform float uAppear;
 varying float vSeed;
 void main() {
-  float radius = length(gl_PointCoord - 0.5);
-  if (radius > 0.5) discard;
-  float coverage = 1.0 - smoothstep(0.22, 0.5, radius);
-  vec3 color = mix(vec3(0.59, 0.65, 0.88), uColor, smoothstep(0.42, 0.66, vSeed));
-  gl_FragColor = vec4(color, coverage * (0.27 + 0.45 * vSeed) * uAppear);
+  vec2 p = gl_PointCoord * 2. - 1.;
+  float r = length(p);
+  float mote = (1. - smoothstep(.16, 1., r)) * (.26 + .5 * vSeed);
+  float rim = smoothstep(.52, .85, r) * (1. - smoothstep(.78, 1., r));
+  float glint = max(0., 1. - length(p - vec2(.26, -.54)) * 2.4);
+  float bubble = .34 * rim * abs(p.y) + .8 * glint + .05 * (1. - smoothstep(.3, .9, r));
+  vec3 color = mix(vec3(.21, .66, .82), uColor, vSeed);
+  gl_FragColor = vec4(color, mix(mote, bubble, smoothstep(.93, .98, vSeed)) * uAppear);
 }
 `;

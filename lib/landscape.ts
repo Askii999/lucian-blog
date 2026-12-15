@@ -1,8 +1,8 @@
 import type { CSSProperties } from 'react';
 
 export const landscapes = {
-  light: '/images/reading-wallpaper-light.webp?v=alpine',
-  dark: '/images/reading-wallpaper.webp?v=alpine',
+  light: '/images/reading-wallpaper-light.webp?v=ocean',
+  dark: '/images/reading-wallpaper.webp?v=ocean',
 };
 
 export type Theme = keyof typeof landscapes;
@@ -11,8 +11,7 @@ export const landscapeStyle = {
   '--night': `url("${landscapes.dark}")`,
 } as CSSProperties;
 
-// Map viewport coordinates back to the cover-sized photograph. The shader's
-// shoreline and mountain ridge are defined in image space, independent of DPR.
+// Keep the light source and the moving surface aligned with the CSS cover crop.
 export function landscapeFrame(width: number, height: number, imageAspect: number, x: number, y: number, dpr: number) {
   const aspect = width / height;
   const u = Math.min(1, aspect / imageAspect);
@@ -23,6 +22,13 @@ export function landscapeFrame(width: number, height: number, imageAspect: numbe
     height: Math.max(1, Math.floor(height * scale)),
     crop: [(1 - u) * x, (1 - v) * y, u, v],
   };
+}
+
+export function sceneFrame(host: HTMLElement, image: HTMLImageElement) {
+  const style = getComputedStyle(host);
+  const position = (axis: string) => parseFloat(style.getPropertyValue('--scene-' + axis)) / 100;
+  return landscapeFrame(host.clientWidth, host.clientHeight, image.naturalWidth / image.naturalHeight,
+    position('x'), position('y'), window.devicePixelRatio || 1);
 }
 
 // Give the transition a decoded backdrop, with a short deadline on slow connections.

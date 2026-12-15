@@ -47,8 +47,8 @@ export function SiteHeader({ initialTheme }: { initialTheme: Theme }) {
         ...sweepFrom(button, 'center'),
         under: null,
         colors: next === 'dark'
-          ? ['#081936', '#254779', '#6f90c9', '#c3dbff']
-          : ['#6085ac', '#9abff0', '#ffd8c8', '#fff7e9'],
+          ? ['#02091a', '#073659', '#237fa4', '#9bdcf9']
+          : ['#12759f', '#66bedf', '#abecf5', '#fffaf4'],
         tune: { look: 'band', gather: 120, snap: 100, run: 590, rippleRun: 460, release: 420, line: 15, dots: 0 },
         work, change,
       });

@@ -7,14 +7,12 @@
 
 .hero-title-line .line-word { max-width: 100%; }
 html[data-opening] { overflow: hidden; }
-.site-page[data-opening-page] { display: none; }
+.site-page:is([data-opening-page=idle], [data-opening-page=gather]) { display: none; }
+.site-page[data-opening-page=tunnel]:not([data-surfaced]) > :not(.ocean-light) { visibility: hidden; }
+.site-page[data-surfaced] :is(.glass-header, .hero-journal, .site-footer, .landscape-toggle) {
+  animation: ocean-appear .54s ease-out .34s backwards;
+}
 .opening-experience {
-  --bencho-font-ui: 'General Sans', system-ui, sans-serif;
-  --bencho-ink: #ffffff;
-  --bencho-fill-on: #ffffff;
-  --bencho-fill-slab: #172d4b;
-  --bencho-card: #17181a;
-  --bencho-pane-edge: #39393d;
   position: fixed;
   z-index: 950;
   inset: 0;
@@ -23,7 +21,7 @@ html[data-opening] { overflow: hidden; }
   place-items: center;
   isolation: isolate;
   color: #ffffff;
-  background: radial-gradient(ellipse, #16294a, #07142e 56%, #040e23);
+  background: radial-gradient(ellipse at 50% 63%, #0c3254, #020e1b 35%, #010409 86%);
 }
 
 .opening-tunnel, .opening-tunnel canvas {
@@ -36,13 +34,27 @@ html[data-opening] { overflow: hidden; }
 .opening-tunnel {
   pointer-events: none;
   z-index: -1;
-  transition: opacity .4s ease-out;
 }
-[data-stage=confirm] .opening-tunnel { opacity: .38; }
-[data-stage=launch] .opening-tunnel { opacity: .78; }
-.opening-tunnel canvas { display: block; }
-@keyframes reveal-action { from { opacity: 0; } to { opacity: 1; } }
-.opening-action { animation: reveal-action .32s ease-out; }
+.opening-tunnel canvas { display: block; animation: ocean-appear .45s ease-out; }
+@keyframes ocean-appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes surface-arrival { 0%, 76% { opacity: 1; } 100% { opacity: 0; } }
+.opening-experience[data-stage=tunnel] {
+  animation-name: surface-arrival;
+  animation-fill-mode: forwards;
+  animation-timing-function: ease-in-out;
+}
+.opening-action[data-glass-host] {
+  color: #eefcff;
+  text-shadow: 0 1px 5px rgb(0 19 43 / 55%);
+  transition: opacity .42s ease-in, scale .48s ease-in;
+}
+.opening-action:not([data-glass-ready]) {
+  border-color: rgb(206 244 255 / 42%);
+  background: rgb(120 215 254 / 14%);
+}
+.opening-action[data-state=pending] { scale: .78; opacity: 0; }
+.opening-action[data-state=pending] [data-glass-drop] { visibility: hidden; }
+.opening-action[data-state=pending] [data-glass-letter] { animation: none; }
 .opening-action > .box-content {
   /* Keep the label's padding outside the measured text width. */
   box-sizing: content-box;

@@ -1,21 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mountLake } from '../lib/lake.ts';
+import { mountOcean } from '../lib/ocean.ts';
 import { landscapeFrame } from '../lib/landscape.ts';
 
 test('scene crops stay registered with CSS cover, including narrow and ultrawide screens', () => {
   const sizes = [1, 320, 390, 720, 844, 1080, 1440, 2560, 3840, 7680];
   for (const w of sizes) for (const h of sizes) for (const dpr of [.8, 1, 2, 4]) {
-    for (const [x, y] of [[.5, .36], [.65, .5], [.5, .3], [.65, 0]]) {
-      const aspect = 1672 / 941;
+    for (const sourceWidth of [1671, 1672]) for (const [x, y] of [[.5, .12], [.61, .12], [.5, 0], [.61, 0]]) {
+      const aspect = sourceWidth / 941;
       const { width, height, crop: [left, top, u, v] } = landscapeFrame(w, h, aspect, x, y, dpr);
       assert.ok(width >= 1 && height >= 1 && width * height <= 1_400_000);
       assert.ok(Math.max(width, height) <= 2048);
       assert.ok(left >= 0 && top >= 0 && left + u <= 1 && top + v <= 1);
       assert.equal(Math.max(u, v), 1);
-      const scale = Math.max(w / 1672, h / 941);
-      for (const [px, py] of [[0, 0], [.705, .25], [.75, .681], [1, 1]]) {
-        const screenX = px * 1672 * scale + (w - 1672 * scale) * x;
+      const scale = Math.max(w / sourceWidth, h / 941);
+      for (const [px, py] of [[0, 0], [.655, .15], [.75, .42], [1, 1]]) {
+        const screenX = px * sourceWidth * scale + (w - sourceWidth * scale) * x;
         const screenY = py * 941 * scale + (h - 941 * scale) * y;
         assert.ok(Math.abs(left + screenX / w * u - px) < 1e-9);
         assert.ok(Math.abs(top + screenY / h * v - py) < 1e-9);
@@ -31,10 +31,21 @@ test('a late theme image cannot replace the current one or restart a stopped lan
   let counter = 0;
   let changeTheme;
   let draws = 0;
+  let bubbles = 0;
   const gl = new Proxy({
+    TRIANGLES: 4, POINTS: 0,
     getExtension() { return null; },
     texImage2D(...args) { uploads.push(args.at(-1).src); },
-    drawArrays() { draws++; },
+    drawArrays(mode, first, count) {
+      if (mode === this.TRIANGLES) {
+        assert.equal(count, 3);
+        draws++;
+      } else {
+        assert.equal(mode, this.POINTS);
+        assert.ok(count > 0);
+        assert.equal(++bubbles, draws);
+      }
+    },
   }, { get: (target, key) => target[key] ?? (() => ({})) });
   const canvas = Object.assign(new EventTarget(), { getContext: () => gl, style: {}, remove() {} });
   const document = Object.assign(new EventTarget(), {
@@ -68,7 +79,7 @@ test('a late theme image cannot replace the current one or restart a stopped lan
     });
   }
   const host = { clientWidth: 900, clientHeight: 600, append() {} };
-  const scene = mountLake(host, assert.fail);
+  const scene = mountOcean(host, assert.fail);
   document.documentElement.dataset.theme = 'dark';
   const loading = changeTheme();
   photos[1]();
@@ -86,6 +97,7 @@ test('a late theme image cannot replace the current one or restart a stopped lan
     assert.equal(frames.size, 1);
   }
   assert.ok(draws >= 24 && draws <= 26);
+  assert.equal(bubbles, draws);
   scene.setPaused(true);
   assert.equal(frames.size, 0);
   document.hidden = true;

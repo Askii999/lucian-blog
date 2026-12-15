@@ -2,13 +2,13 @@
 
 import { Pause, Play } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { mountLake } from '@/lib/lake';
+import { mountOcean } from '@/lib/ocean';
 
 const preference = 'lucian-landscape-paused';
 
 export default function LivingLandscape() {
   const host = useRef<HTMLDivElement>(null);
-  const scene = useRef<ReturnType<typeof mountLake>>(null);
+  const scene = useRef<ReturnType<typeof mountOcean>>(null);
   const [available, setAvailable] = useState(true);
   const [paused, setPaused] = useState(() => {
     try { return localStorage.getItem(preference) === '1'; } catch { return false; }
@@ -16,11 +16,11 @@ export default function LivingLandscape() {
 
   useEffect(() => {
     if (!available || !host.current) return;
-    const lake = mountLake(host.current, () => setAvailable(false));
-    scene.current = lake;
-    if (!lake) setAvailable(false);
+    const ocean = mountOcean(host.current, () => setAvailable(false));
+    scene.current = ocean;
+    if (!ocean) setAvailable(false);
     return () => {
-      lake?.dispose();
+      ocean?.dispose();
       scene.current = null;
     };
   }, [available]);
@@ -28,10 +28,10 @@ export default function LivingLandscape() {
   useEffect(() => { scene.current?.setPaused(paused); }, [paused]);
 
   if (!available) return null;
-  const label = paused ? 'Play landscape animation' : 'Pause landscape animation';
+  const label = paused ? 'Play ocean animation' : 'Pause ocean animation';
   return (
     <>
-      <div ref={host} className="lake-light" aria-hidden="true" data-glass-skip="" />
+      <div ref={host} className="ocean-light" aria-hidden="true" data-glass-skip="" />
       <button type="button" className="landscape-toggle" aria-label={label} title={label}
         onClick={() => {
           setPaused(!paused);

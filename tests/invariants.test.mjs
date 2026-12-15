@@ -7,14 +7,15 @@ import { articleIntro, compileJournal, journalEntry } from '../scripts/compile-j
 import { cleanTag, collectTags, groupArchive, postTags } from '../lib/journal-index.ts';
 import { assignHeadingIds, headingIds } from '../lib/markdown-headings.ts';
 import {
-  advanceOpening, tunnelEntranceZ, tunnelFlight, tunnelFlightDuration, tunnelMouthZ,
+  advanceOpening, driveTunnel, gatherMs, surfaceLight, tunnelEntranceZ, tunnelFlight, tunnelFlightDuration, tunnelMouthZ,
   tunnelBandWidth, tunnelColor, tunnelParticles, tunnelSpecks,
 } from '../lib/opening-tunnel-motion.ts';
+import { mapSurface } from '../lib/opening-surface.ts';
 import { journalSection, postSection } from '../lib/post-section.ts';
 import { copyText } from '../lib/site-copy.ts';
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
-import { landscapeStyle } from '../lib/landscape.ts';
+import { landscapeFrame, landscapeStyle } from '../lib/landscape.ts';
 import { openingSessionKey, themeBootstrap } from '../lib/theme-bootstrap.ts';
 
 function sample(seed) {
@@ -150,31 +151,131 @@ test('XML text preserves legal characters and quotes every delimiter', () => {
   }
 });
 
-test('the tunnel aperture grows monotonically through the flight with finite perspective depth', () => {
-  const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, actual + ' vs ' + expected);
-  const entrance = tunnelEntranceZ - tunnelMouthZ;
-  for (const aspect of [0.01, 0.24, 0.25, 0.33, 0.5, 0.9, 1, 1.5, 16 / 9, 3, 100]) {
-    const arrival = 5.6 / Math.max(0.25, Math.min(aspect, 1));
-    assert.equal(tunnelFlight(-1, aspect).opening, 0);
-    close(tunnelFlight(0, aspect).depth, entrance);
-    close(tunnelFlight(tunnelFlightDuration + 1, aspect).depth, arrival);
-    let previous = tunnelFlight(0, aspect);
-    for (let step = 1; step <= 1000; step++) {
-      const flight = tunnelFlight(tunnelFlightDuration * step / 1000, aspect);
-      assert.ok(flight.opening >= previous.opening - 1e-9 && flight.opening <= 1 + 1e-9);
-      assert.ok(flight.depth >= arrival - 1e-9 && flight.depth <= previous.depth + 1e-9);
-      previous = flight;
+test('surface landings stay in the crop, preserve bank order and favour bright crests', () => {
+  const { positions } = tunnelParticles(1024, 0, () => .5);
+  for (let i = 0; i < positions.length; i += 3) positions[i] = 2 * Math.PI * i / positions.length;
+  for (const [width, height] of [[1, 1], [7, 16], [21, 9]]) {
+    const pixels = new Uint8ClampedArray(width * height * 4);
+    const targets = new Float32Array(positions.length);
+    for (const light of [0, 255]) {
+      pixels.fill(light, 0, width * 4);
+      mapSurface(pixels, width, height, positions, targets);
+      let lit = 0;
+      for (let i = 0; i < targets.length; i += 3) {
+        const x = targets[i], y = targets[i + 1];
+        assert.ok(x >= 0 && x <= 1 && y >= 0 && y <= 1);
+        if (i) assert.ok(x >= targets[i - 3]);
+        assert.equal(targets[i + 2], y * height < 1 ? light / 255 : 0);
+        lit += targets[i + 2];
+      }
+      if (light) assert.ok(lit > .9 * targets.length / 3);
     }
   }
 });
 
 test('every opening transition is monotone and late events cannot reopen an entered page', () => {
-  const stages = ['confirm', 'preview', 'tunnel', 'launch', 'entered'];
-  const actions = ['confirm', 'begin', 'complete', 'enter'];
+  const stages = ['idle', 'gather', 'tunnel', 'entered'];
+  const actions = ['press', 'release', 'enter'];
   stages.forEach((stage, index) => actions.forEach((action, event) => {
     const expected = action === 'enter' ? 'entered' : stages[index + Number(event === index)];
     assert.equal(advanceOpening(stage, action), expected, stage + ' + ' + action);
   }));
+});
+
+test('the shaft origin follows the same patch of sunlight across cover crops', () => {
+  for (const w of [320, 390, 768, 1280, 2560]) for (const h of [568, 844, 1080]) {
+    const { crop } = landscapeFrame(w, h, 1672 / 941, w <= h ? .61 : .5, .12, 2);
+    const sun = surfaceLight(crop);
+    assert.ok(Math.abs(crop[0] + sun.x * crop[2] - .655) < 1e-9);
+    assert.ok(Math.abs(crop[1] + sun.y * crop[3] - .15) < 1e-9);
+  }
+});
+
+test('the current runs continuously across release and overlaps the emerging surface', () => {
+  const start = -gatherMs / 1000;
+  for (const hz of [24, 30, 60, 90, 144]) {
+    let prev = tunnelFlight(start);
+    assert.ok(prev.wall > .5 && prev.progress === 0);
+    let overlap = 0;
+    for (let t = start + 1 / hz; t < tunnelFlightDuration; t += 1 / hz) {
+      const frame = tunnelFlight(t);
+      assert.ok(Math.abs(frame.progress - prev.progress - 1 / (hz * (tunnelFlightDuration - start))) < 1e-9);
+      for (const key of ['wall', 'flow', 'surface']) {
+        assert.ok(frame[key] >= 0 && frame[key] <= 1);
+        assert.ok(Math.abs(frame[key] - prev[key]) < 1.1 / hz, key);
+      }
+      assert.ok(frame.surface >= prev.surface && frame.wall <= prev.wall);
+      if (frame.surface > .05 && frame.wall > .05) overlap += 1 / hz;
+      prev = frame;
+    }
+    assert.ok(overlap > 1);
+    assert.deepEqual([prev.wall, prev.surface], [0, 1]);
+  }
+});
+
+test('the spiral stays connected with matching tangents across the river midpoint', () => {
+  // Sample neighbouring longitudes, including a pair directly across the old seam.
+  for (const step of [.001, .0001, .00001]) {
+    const points = [-1.5, -.5, .5, 1.5].map(i => {
+      const { ribbon: [radius, pitch, lift] } = tunnelParticles(1, 0, () => .5 + i * step / 2);
+      return [radius * Math.cos(pitch), radius * Math.sin(pitch), lift];
+    });
+    const tangents = points.slice(1).map((point, i) =>
+      point.map((value, axis) => (value - points[i][axis]) / step));
+    for (const [x, y, z] of tangents) {
+      assert.ok(Math.hypot(x, y) > .5 && Math.hypot(x, y) < 1);
+      assert.ok(Math.abs(z) < .05);
+    }
+    for (const axis of [0, 1]) assert.ok(Math.abs(tangents[0][axis] - tangents[2][axis]) < .02);
+  }
+});
+
+test('the river curls before zooming and keeps turning until the ascent', () => {
+  const start = -gatherMs / 1000;
+  for (const hz of [24, 60, 144]) {
+    let prev = tunnelFlight(start);
+    let visible = 0;
+    for (let t = start + 1 / hz; t < tunnelFlightDuration; t += 1 / hz) {
+      const frame = tunnelFlight(t);
+      for (const key of ['curl', 'spin', 'zoom', 'rise']) {
+        assert.ok(frame[key] >= prev[key] && frame[key] - prev[key] < 1.3 / hz, key);
+      }
+      if (frame.zoom > 0) assert.equal(frame.curl, 1);
+      if (frame.curl === 1 && frame.rise === 0) {
+        assert.ok(frame.spin > prev.spin);
+        assert.equal(frame.surface, 0);
+        visible += 1 / hz;
+      }
+      if (frame.rise > 0) assert.ok(frame.zoom > 0);
+      prev = frame;
+    }
+    assert.ok(visible > .42);
+    assert.deepEqual([prev.curl, prev.spin, prev.zoom, prev.rise], [1, 1, 1, 1]);
+  }
+});
+
+test('a replacement renderer resumes the same flight after context loss', t => {
+  let frame;
+  const times = [];
+  globalThis.requestAnimationFrame = callback => { frame = callback; return 1; };
+  globalThis.cancelAnimationFrame = () => { frame = null; };
+  t.after(() => { delete globalThis.requestAnimationFrame; delete globalThis.cancelAnimationFrame; });
+  let start = null;
+  const mount = () => driveTunnel(() => start, seconds => times.push(seconds));
+  const stop = mount();
+  frame(500);
+  start = 500;
+  frame(500 + gatherMs / 2);
+  frame(1500);
+  // Button release may arrive late. It must not restart the particle clock.
+  frame(2050);
+  stop();
+  assert.equal(frame, null);
+  const dispose = mount();
+  frame(2700);
+  assert.deepEqual(times, [-gatherMs / 1000, -gatherMs / 2000, .04, .59, 1.24]);
+  dispose();
+  assert.equal(frame, null);
 });
 
 test('the wall fills every depth range while the color changes smoothly across bands', () => {
