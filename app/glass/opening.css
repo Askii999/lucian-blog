@@ -5,7 +5,6 @@
   min-width: 0;
 }
 
-.hero-title-line .line-word { max-width: 100%; }
 html[data-opening] { overflow: hidden; }
 .site-page:is([data-opening-page=idle], [data-opening-page=gather]) { display: none; }
 .site-page[data-opening-page=tunnel]:not([data-surfaced]) > :not(.ocean-light) { visibility: hidden; }
@@ -43,23 +42,48 @@ html[data-opening] { overflow: hidden; }
   animation-fill-mode: forwards;
   animation-timing-function: ease-in-out;
 }
-.opening-action[data-glass-host] {
-  color: #eefcff;
-  text-shadow: 0 1px 5px rgb(0 19 43 / 55%);
-  transition: opacity .42s ease-in, scale .48s ease-in;
+.opening-start {
+  display: grid;
+  justify-items: center;
+  padding: 12px 16px;
+  color: #effaff;
+  text-shadow: 0 2px 16px #041320;
+  translate: 0 -9svh;
+  transition: opacity .5s ease-in, translate .64s ease-in, filter .55s ease-in;
 }
-.opening-action:not([data-glass-ready]) {
-  border-color: rgb(206 244 255 / 42%);
-  background: rgb(120 215 254 / 14%);
+.opening-start svg {
+  width: clamp(54px, 9svh, 94px);
+  color: #ffebc3;
+  margin-bottom: clamp(8px, 2.2svh, 22px);
+  filter: drop-shadow(0 0 6px #f9c37b50);
 }
-.opening-action[data-state=pending] { scale: .78; opacity: 0; }
-.opening-action[data-state=pending] [data-glass-drop] { visibility: hidden; }
-.opening-action[data-state=pending] [data-glass-letter] { animation: none; }
-.opening-action > .box-content {
-  /* Keep the label's padding outside the measured text width. */
-  box-sizing: content-box;
-  margin-inline: 0;
+.opening-title {
+  font: 400 clamp(1.85rem, min(8vw, 7svh), 4.4rem)/1.25 var(--literary);
+  letter-spacing: .035em;
 }
+.opening-cue {
+  display: flex;
+  align-items: center;
+  gap: 1.25em;
+  margin-top: clamp(8px, 3svh, 32px);
+  min-height: 44px;
+  font-size: .8rem;
+  letter-spacing: .32em;
+  text-transform: uppercase;
+  color: #d7efff;
+}
+.opening-cue::before, .opening-cue::after {
+  content: "";
+  width: 48px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, currentColor);
+  transition: transform .45s var(--ease);
+}
+.opening-cue::after { scale: -1 1; }
+.opening-start:is(:hover,:focus-visible) .opening-cue { color: #ffebc3; }
+.opening-start:is(:hover,:focus-visible) .opening-cue::before,
+.opening-start:is(:hover,:focus-visible) .opening-cue::after { transform: scaleX(1.28); }
+.opening-start:disabled { translate: 0 -6svh; opacity: 0; filter: blur(7px); pointer-events: none; }
 .opening-experience button:focus-visible { outline: 2px solid #ffffff; outline-offset: 4px; }
 .opening-skip {
   position: absolute;

@@ -191,6 +191,15 @@ test('the shaft origin follows the same patch of sunlight across cover crops', (
   }
 });
 
+test('portrait light follows the window when the main shaft leaves the viewport', () => {
+  for (const w of [320, 375, 390, 414, 768]) for (const h of [844, 915, 1080]) {
+    const { crop } = landscapeFrame(w, h, 1672 / 941, .91, .12, 2);
+    const sun = surfaceLight(crop);
+    assert.ok(sun.x > 0 && sun.x < 1 && sun.y > 0 && sun.y < 1);
+    if (crop[0] >= .65) assert.ok(Math.abs(crop[0] + sun.x * crop[2] - .845) < 1e-9);
+  }
+});
+
 test('the current runs continuously across release and overlaps the emerging surface', () => {
   const start = -gatherMs / 1000;
   for (const hz of [24, 30, 60, 90, 144]) {

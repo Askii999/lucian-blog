@@ -2,13 +2,15 @@
 
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
-import { advanceOpening, tunnelFlightDuration, type OpeningStage } from '@/lib/opening-tunnel-motion';
+import { Volume2, VolumeX } from 'lucide-react';
+import { MusicControl, useMusic } from './music';
+import { advanceOpening, gatherMs, tunnelFlightDuration, type OpeningStage } from '@/lib/opening-tunnel-motion';
 import { openingSessionKey } from '@/lib/theme-bootstrap';
-import { HeadingReady, useMotion } from './atmosphere';
+import { GreetingReady, useMotion } from './atmosphere';
 import { landscapeStyle, prepareLandscape } from '@/lib/landscape';
-import OpeningActionButton from './opening-action-button';
 
-const LivingLandscape = lazy(() => import('./living-landscape').catch(() => ({ default: () => null })));
+const loadLandscape = () => import('./living-landscape').catch(() => ({ default: () => null }));
+const LivingLandscape = lazy(loadLandscape);
 
 function OpeningTunnel({ stage }: { stage: OpeningStage }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -47,12 +49,14 @@ function OpeningTunnel({ stage }: { stage: OpeningStage }) {
 }
 
 export function OpeningExperience({ children }: { children: ReactNode }) {
-  const home = usePathname() === '/';
+  const path = usePathname() || '/';
+  const home = path === '/';
   const { enabled } = useMotion();
   const [stage, setStage] = useState<OpeningStage>(() => home ? 'idle' : 'entered');
   const [hydrated, setHydrated] = useState(false);
   const [surfaced, setSurfaced] = useState(false);
   const active = home && stage !== 'entered';
+  const music = useMusic(path.startsWith('/posts/'), active && hydrated);
   const flying = active && stage === 'tunnel';
 
   const enter = useCallback(() => {
@@ -60,7 +64,12 @@ export function OpeningExperience({ children }: { children: ReactNode }) {
     setStage(current => advanceOpening(current, 'enter'));
     requestAnimationFrame(() => document.getElementById('main')?.focus({ preventScroll: true }));
   }, []);
-  const release = useCallback(() => setStage(current => advanceOpening(current, 'release')), []);
+  useEffect(() => {
+    if (!active || stage !== 'gather') return;
+    void loadLandscape();
+    const release = window.setTimeout(() => setStage(current => advanceOpening(current, 'release')), gatherMs);
+    return () => window.clearTimeout(release);
+  }, [active, stage]);
 
   useEffect(() => {
     setHydrated(true);
@@ -98,26 +107,51 @@ export function OpeningExperience({ children }: { children: ReactNode }) {
   }, [flying, enter]);
 
   return (
-    <HeadingReady.Provider value={!active || surfaced}>
+    <>
       <div className="site-page" style={landscapeStyle} data-wallpaper={home ? 'home' : 'reading'}
+        data-room={path === '/about' || undefined}
         data-opening-page={active ? stage : undefined} data-surfaced={home && surfaced || undefined}
         inert={hydrated && active ? true : undefined}>
-        {children}
-        {hydrated && home && enabled && (!active || surfaced) && (
-          <Suspense fallback={null}><LivingLandscape /></Suspense>
+        <GreetingReady.Provider value={!active || surfaced}>{children}</GreetingReady.Provider>
+        {hydrated && (home || path === '/about') && enabled && (!active || surfaced) && (
+          <Suspense fallback={null}><LivingLandscape room={!home} /></Suspense>
         )}
+        {!active && music.available && <MusicControl music={music} />}
       </div>
       {active && (
-        <div className="opening-experience" role="dialog" aria-modal="true" aria-label="Enter Lucian’s Blog" data-stage={stage}
+        <div className="opening-experience" role="dialog" aria-modal="true" aria-label="Enter Lucian’s Journal" data-stage={stage}
           style={{ animationDuration: tunnelFlightDuration + 's' }}>
           {hydrated && enabled && <OpeningTunnel stage={stage} />}
-          {flying ? <span className="sr-only" role="status">Entering Lucian’s Blog</span> : (
-            <OpeningActionButton onPress={() => setStage(current => advanceOpening(current, 'press'))} onRelease={release} />
+          {flying ? <span className="sr-only" role="status">Entering Lucian’s Journal</span> : (
+            <button className="opening-start" type="button" disabled={stage !== 'idle'} onClick={() => {
+              if (music.enabled) music.play();
+              setStage(current => advanceOpening(current, 'press'));
+            }}>
+              <svg aria-hidden="true" viewBox="0 0 118 64" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="1.35">
+                <g id="bentwood">
+                  <path d="M19 59 17 36C16 24 4 7 22 5 38 3 39 15 36 31M22 34C22 26 13 11 24 10 33 9 34 17 32 32" />
+                  <path d="M16 35Q27 31 47 33L46 36Q31 35 17 38M44 36 46 57M37 36 36 52M25 38 26 54M19 46 45 44" />
+                </g>
+                <use href="#bentwood" transform="translate(118 0) scale(-1 1)" />
+              </svg>
+              <span className="opening-title">Lucian’s Journal</span>
+              <span className="opening-cue">DIVE IN</span>
+            </button>
           )}
-          <button type="button" className="opening-skip" onClick={enter}>Skip intro</button>
+          {stage === 'idle' && music.available && (
+            <button type="button" className="opening-skip opening-music" aria-pressed={music.enabled}
+              aria-label="Play music on entry" onClick={() => music.setEnabled(!music.enabled)}>
+              {music.enabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+              Sound {music.enabled ? 'on' : 'off'}
+            </button>
+          )}
+          <button type="button" className="opening-skip" onClick={() => {
+            if (music.enabled) music.play();
+            enter();
+          }}>Skip intro</button>
         </div>
       )}
       {active && <noscript><style>{'.opening-experience{display:none}.site-page[data-opening-page]{display:flex}'}</style></noscript>}
-    </HeadingReady.Provider>
+    </>
   );
 }

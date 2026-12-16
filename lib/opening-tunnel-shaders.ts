@@ -128,6 +128,8 @@ void main() {
   vec3 spark = tint < .075 ? vec3(1., .58, .23) : tint < .55 ? vec3(.15, .53, 1.) : vec3(.22, .94, .89);
   water = mix(water, spark, spiral);
   vColor = mix(water, vec3(.77, .97, 1.), .22 * tint * (1. - spiral) + .68 * settle * landing.z);
+  float windowLight = smoothstep(.5, .83, landing.x) * (1. - smoothstep(.3, .52, landing.y));
+  vColor = mix(vColor, vec3(1., .86, .61), settle * windowLight * landing.z * .86);
   float pulse = .86 + .14 * sin(tide * 3. + seed * 160.);
   float brightness = (.26 + .78 * grain + 1.5 * bright) * pulse;
   float glint = mix(.9 + .1 * drift, .36 + .84 * landing.z, settle);

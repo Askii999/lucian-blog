@@ -11,9 +11,9 @@ import { themeBootstrap } from '@/lib/theme-bootstrap';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteOrigin),
-  title: { default: 'Lucian’s Blog', template: '%s · Lucian' },
+  title: { default: "Lucian's Journal", template: '%s · Lucian' },
   description: 'Articles and experiments.',
-  icons: { icon: '/favicon.svg?v=neutral' },
+  icons: { icon: 'data:,' },
   alternates: { types: { 'application/rss+xml': '/feed.xml' } },
 };
 

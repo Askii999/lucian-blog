@@ -6,14 +6,6 @@
 
 于是有了这个角落，在昼夜不停的信息流边，收留一些没有写完的句子，和一些尚未散尽的回响。
 
-## 信箱与索引
-
-- 来信：[upzxzkq@gmail.com](mailto:upzxzkq@gmail.com)
-
-- 代码与痕迹：[GitHub](https://github.com/Askii999)
-
-- 订阅：[/feed.xml](/feed.xml)
-
 ## 附注
 
 站内文字与切片除特别注明外，均采用 CC BY-NC-SA 4.0 协议。若你在某段记录里听见了熟悉的回响，那大概是因为我们恰好在同一个频段停留过。

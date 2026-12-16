@@ -16,7 +16,7 @@ type ReaderProps = {
 
 export function Reader({ content, post, older, newer, giscus }: ReaderProps) {
   return (
-    <div className="container note-reader">
+    <div className="container note-reader" data-category={post.category}>
       <article className="reading-sheet" aria-labelledby="article-title">
         <ReaderActions key={post.slug} />
         <header className="note-title">

@@ -20,7 +20,7 @@ export function GlassLink({ href, children, className = '' }: {
   className?: string;
 }) {
   return (
-    <LiquidGlassButton asChild size="lg" tint={0.52} className={className}>
+    <LiquidGlassButton asChild size="lg" tint={0.19} className={className}>
       <Link href={href}>{children}</Link>
     </LiquidGlassButton>
   );

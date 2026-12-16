@@ -96,7 +96,9 @@ export function tunnelFlight(time: number) {
 }
 
 export function surfaceLight([left, top, width, height]: number[]) {
-  return { x: (.655 - left) / width, y: (.15 - top) / height };
+  // When the portrait crop loses the skylight, follow the lit window.
+  const windowWeight = smooth(.53, .65, left);
+  return { x: (.655 + .19 * windowWeight - left) / width, y: (.15 + .09 * windowWeight - top) / height };
 }
 
 export type FlightStart = () => number | null;

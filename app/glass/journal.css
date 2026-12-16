@@ -1,3 +1,11 @@
+/* Keep the viewport and the fixed cover crop identical for empty and long lists. */
+html:has(.journal-page) { scrollbar-gutter: stable; }
+@supports not (scrollbar-gutter: stable) {
+  html:has(.journal-page) { overflow-y: scroll; }
+}
+.journal-page .notes-list { min-block-size: 23rem; }
+.journal-page .notes-list:has(.notes-empty) { display: grid; align-items: center; }
+.journal-tabs button:focus-visible { outline: 2px solid #3291ff; outline-offset: 1px; box-shadow: none; }
 .reading-layout {
   display: grid;
   grid-template-columns: clamp(212px, 22vw, 254px) minmax(0, 1fr);

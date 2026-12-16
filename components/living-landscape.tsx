@@ -6,7 +6,7 @@ import { mountOcean } from '@/lib/ocean';
 
 const preference = 'lucian-landscape-paused';
 
-export default function LivingLandscape() {
+export default function LivingLandscape({ room }: { room: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<ReturnType<typeof mountOcean>>(null);
   const [available, setAvailable] = useState(true);
@@ -16,19 +16,19 @@ export default function LivingLandscape() {
 
   useEffect(() => {
     if (!available || !host.current) return;
-    const ocean = mountOcean(host.current, () => setAvailable(false));
+    const ocean = mountOcean(host.current, () => setAvailable(false), room);
     scene.current = ocean;
     if (!ocean) setAvailable(false);
     return () => {
       ocean?.dispose();
       scene.current = null;
     };
-  }, [available]);
+  }, [available, room]);
 
-  useEffect(() => { scene.current?.setPaused(paused); }, [paused]);
+  useEffect(() => { scene.current?.setPaused(paused); }, [paused, room]);
 
   if (!available) return null;
-  const label = paused ? 'Play ocean animation' : 'Pause ocean animation';
+  const label = (paused ? 'Play' : 'Pause') + (room ? ' curtain animation' : ' ocean animation');
   return (
     <>
       <div ref={host} className="ocean-light" aria-hidden="true" data-glass-skip="" />

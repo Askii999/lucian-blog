@@ -27,7 +27,6 @@
     "react-markdown": "^10.1.0",
     "react-server-dom-webpack": "^19.2.8",
     "remark-gfm": "^4.0.1",
-    "spring-text-engine": "0.1.5",
     "three": "0.143.0",
     "vinext": "1.4.3",
     "yaml": "2.9.1"

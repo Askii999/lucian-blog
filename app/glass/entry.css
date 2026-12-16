@@ -3,6 +3,7 @@
 @import './journal.css';
 @import './explore.css';
 @import './opening.css';
+@import './music.css';
 
 @custom-variant dark (&:is([data-theme='dark'] *));
 
@@ -100,7 +101,7 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 }
 .site-button { min-height: 44px; }
 .glass-icon { width: 44px; height: 44px; padding: 0; }
-.theme-switch svg { width: 19px; height: 19px; }
+.theme-switch svg { width: 19px; height: 19px; pointer-events: none; }
 .glass-control {
   display: inline-flex;
   align-items: center;
@@ -192,7 +193,58 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 }
 .site-page[data-wallpaper=home] {
   position: relative;
-  --scene-light: radial-gradient(ellipse 50% 42% at 20% 46%, rgb(202 244 255 / 22%), transparent);
+  --ink: #f7fcff;
+  --scene-light: linear-gradient(110deg, rgb(0 22 43 / 14%), transparent 58%);
+}
+.site-page[data-room] {
+  --landscape: url('/images/seaside-room-light.webp');
+  --scene-x: 80%;
+  --scene-y: 42%;
+}
+[data-theme=dark] .site-page[data-room] { --landscape: url('/images/seaside-room.webp'); }
+.about-document {
+  width: min(100%, 1680px);
+  padding: clamp(28px, 9svh, 118px) 6vw 36px;
+}
+.about-document .about-writing {
+  display: flex;
+  flex-direction: column;
+  width: min(57vw, 770px);
+  height: clamp(285px, 55svh, 490px);
+  margin-inline: 0 auto;
+  padding: clamp(20px, 2.4vw, 36px);
+}
+.about-writing > .reading-heading { margin-bottom: 16px; padding-bottom: 14px; }
+.about-writing .reading-heading h1 { font-size: clamp(1.8rem, 3vw, 2.55rem); }
+.about-writing .about-prose {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ink) 35%, transparent) transparent;
+  padding-right: 16px;
+  margin-right: -12px;
+}
+@media (max-width: 850px), (orientation: portrait) {
+  .about-document { padding: clamp(110px, 32svh, 400px) var(--gutter) 20px; }
+  .about-document .about-writing { width: 100%; height: clamp(285px, 47svh, 520px); }
+}
+.site-page:has(.note-reader[data-category=life]) {
+  --scene-light: linear-gradient(150deg, rgb(255 201 127 / 12%), transparent 70%);
+}
+.glass-header[data-home] nav {
+  --color-neutral-500: #f4fbff;
+  --color-neutral-900: #fff;
+  background: rgb(8 43 61 / 46%);
+  box-shadow: inset 0 1px 1px #ffffff52, inset 0 -1px 1px #ffffff2e;
+  backdrop-filter: blur(9px);
+}
+.glass-header[data-home] nav a { color: white; text-shadow: 0 1px 4px #03162799; }
+.glass-header[data-home] [data-glass-highlight] { background: #ffffff36; }
+.site-page[data-wallpaper=home] .site-footer {
+  padding: 24px 110px max(16px, env(safe-area-inset-bottom));
+  color: #cde1eb;
+  font-size: .73rem;
+  background: linear-gradient(transparent, #01152d40);
 }
 .ocean-light {
   position: fixed;
@@ -202,7 +254,7 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 }
 .ocean-light canvas { width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .8s ease; }
 .landscape-toggle {
-  position: absolute;
+  position: fixed;
   right: max(12px, env(safe-area-inset-right));
   bottom: max(18px, env(safe-area-inset-bottom));
   display: grid;
@@ -222,22 +274,25 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
   --horizon: linear-gradient(var(--sky), #0f3e5f 24%, #041933 54%, var(--water));
 }
 [data-theme=dark] .site-page[data-wallpaper=home] { --scene-light: none; }
-.hero-inner { padding-block: 52px; }
-.hero-journal { gap: 15px; margin-top: clamp(10px, 2vh, 24px); }
+.hero-inner { width: min(78%, var(--container)); padding: 52px 0; }
+.hero-journal { gap: 15px; margin-top: clamp(20px, 4vh, 38px); }
 .hero-journal svg { transition: transform .26s var(--ease); }
 .hero-journal:is(:hover,:focus-visible) svg { transform: translateX(5px); }
 .glass-hero h1 {
-  margin-block: 16px 18px;
-  font-size: clamp(3.7rem, 7.8vw, 7rem);
-  font-family: 'Caveat', cursive;
-  line-height: 1.09;
-  letter-spacing: -.067em;
-  font-weight: 600;
+  width: min(100%, clamp(300px, 27vw, 520px));
+  margin-inline-start: -3px;
   color: var(--ink);
-  text-wrap: balance;
 }
-.glass-hero .hero-title-line { display: block; }
-.glass-hero .hero-signature { font-size: 1.13em; letter-spacing: -.032em; line-height: 1; }
+.hero-signature { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 2px 5px #00203e60); }
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  html:not([data-motion=off]) .hero-signature[data-waiting] { opacity: 0; }
+}
+.glass-hero .hero-journal {
+  color: #fff;
+  font-weight: 500;
+  text-shadow: 0 1px 4px #002537aa;
+}
+.glass-hero .hero-journal:not([data-glass-ready]) { background: #2a546966; border-color: #ffffff50; }
 .page-heading, .reading-heading { margin-bottom: 27px; }
 .page-heading h1, .reading-heading h1 { font-size: clamp(2.25rem, 4.6vw, 3.7rem); font-weight: 600; line-height: 1.08; letter-spacing: -.065em; overflow-wrap: anywhere; }
 .page-heading p, .reading-heading p { margin-top: 12px; color: var(--quiet); }
@@ -246,7 +301,7 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .not-found h1, #main > .notes-page h1 { font-size: clamp(1.8rem, 6vw, 3.7rem); font-weight: 600; letter-spacing: -.06em; }
 
 @media (max-aspect-ratio: 1/1) {
-  :root { --scene-x: 61%; }
+  :root { --scene-x: 91%; }
   .site-page[data-wallpaper=home] {
     --scene-light: linear-gradient(transparent 26%, rgb(1 28 53 / 56%) 47%, rgb(1 28 53 / 42%) 64%, transparent 85%);
   }
@@ -254,8 +309,8 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
     --scene-light: linear-gradient(transparent 28%, rgb(1 12 31 / 42%) 45%, transparent 70%);
   }
   .glass-hero { padding-top: 24svh; }
-  .glass-hero h1 { color: white; text-shadow: 0 2px 14px rgb(4 16 39 / 32%); }
-  .hero-inner { padding-block: 34px; padding-inline: 7vw; }
+  .glass-hero h1 { width: min(75vw, 390px); }
+  .hero-inner { width: 100%; padding: 34px 7vw; }
 }
 /* Keep the surface framed to one screen on iOS, even on a very long article. */
 @supports (-webkit-touch-callout: none) {
@@ -276,7 +331,7 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
   .glass-hero { min-height: 400px; }
 }
 @media (max-width: 460px) {
-  .site-page[data-wallpaper=home] .site-footer { padding-inline: 56px; }
+  .site-page[data-wallpaper=home] .site-footer { padding: 16px 12px calc(62px + env(safe-area-inset-bottom)); }
   .landscape-toggle { right: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {

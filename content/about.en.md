@@ -6,14 +6,6 @@ The  whisper of leaves in the dawn . A chord played wrong . A narrow gap  betwee
 
 So this corner came to be.   beside the  unceasing stream of information, taking in unfinished sentences and the background noise that has yet to fade.
 
-## Mail and index
-
-- Write to me: [upzxzkq@gmail.com](mailto:upzxzkq@gmail.com)
-
-- Code and traces: GitHub
-
-- Subscribe: /feed.xml
-
 ## A note
 
 Unless otherwise stated, the writing and fragments on this site are shared under CC BY-NC-SA 4.0. If you hear a familiar echo in one of these records, perhaps we happened to pause on the same frequency.

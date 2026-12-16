@@ -1,0 +1,55 @@
+.opening-skip.opening-music {
+  left: max(18px, env(safe-area-inset-left));
+  right: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.opening-music[aria-pressed=true] { opacity: 1; }
+.music {
+  position: fixed;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 14;
+  --music-ink: #102e47;
+  --music-control: rgb(21 70 103 / 12%);
+  --music-accent: #13547a;
+}
+[data-theme=dark] .music {
+  --music-ink: #f1f9ff;
+  --music-control: rgb(198 235 255 / 15%);
+  --music-accent: #bdeaff;
+}
+.landscape-toggle ~ .music { margin-right: 50px; }
+.music .music-trigger, .music .music-card { color: var(--music-ink); }
+.music-panel {
+  position: absolute;
+  bottom: 54px;
+  right: 0;
+  width: min(232px, calc(100vw - 88px));
+}
+.music-card {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 6px 14px;
+  align-items: center;
+  padding: 15px 18px 10px;
+  border-radius: 24px;
+}
+.music-card button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  background: var(--music-control);
+  transition: background .18s ease;
+}
+.music-card button:is(:hover,:focus-visible) { background: color-mix(in srgb, currentColor 21%, transparent); }
+.music-card button svg { fill: currentColor; }
+.music-title { font: 500 1.12rem/1.25 var(--literary); letter-spacing: .025em; }
+.music-card input, .music-card [role=alert] { grid-column: 1 / -1; }
+.music-card input { width: 100%; height: 30px; accent-color: var(--music-accent); cursor: pointer; }
+@media (max-width: 460px) {
+  .music { right: max(6px, env(safe-area-inset-right)); }
+}

@@ -549,7 +549,7 @@ let wave: Wave | null | undefined
 /** The screen the wave was tuned on: a point is as many CSS px as this screen is larger. */
 const PHONE = 393 * 852
 /** The most pixels a picture of the page is taken at. */
-const MOST = 9_000_000
+const MOST = 2_100_000
 /** The wave leaves at once: the page has leaned in and been struck already. */
 const AT_ONCE: SweepWave = { anticipation: 0, pull: 0, inhale: 0, gatherGlow: 0, gatherDots: 0 }
 
@@ -795,6 +795,8 @@ function turnBehindWave({ point, keep, under, span, above, work, change, S, from
     runAt = performance.now()
     breakFrom = now.gather
     phase = 'run'
+    // A reversible switch can take over once the new page is on screen.
+    if (keep) waveTail = { control: keep, finish }
   }
   /** The wave over the page that is there, with no old page to carry: the new one took too long, or the browser gave no transition. */
   const alone = (changed: Promise<unknown>) =>
@@ -826,7 +828,9 @@ function turnBehindWave({ point, keep, under, span, above, work, change, S, from
       }
     })
     transition = vt
-    vt.finished.catch(() => {}).then(settle)
+    vt.finished.catch(() => {}).then(() => {
+      if (transition === vt) settle()
+    })
     vt.ready.then(
       () => {
         if (late) {
@@ -850,10 +854,13 @@ function turnBehindWave({ point, keep, under, span, above, work, change, S, from
   }
 
   const finish = () => {
+    stopDriving()
+    waveTail = null
     lean?.end()
     lean = null
     sunk.end()
     transition?.skipTransition()
+    if (transition) settle()
     uncut()
     if (!renderer.lost) renderer.clear()
     canvas.remove()
@@ -874,7 +881,7 @@ function turnBehindWave({ point, keep, under, span, above, work, change, S, from
   /** The farthest corner of what the ring came out from under, from the ring's middle (CSS px). */
   const farthest = over ? Math.max(...[over.left, over.right].flatMap((x) => [over.top, over.bottom].map((y) => Math.hypot(x - (over.left + over.width / 2), y - (over.top + over.height / 2))))) : 0
 
-  engine.drive(() => {
+  const stopDriving = engine.drive(() => {
     if (!playing) return false
     const time = performance.now()
     let { gather, haze } = now
@@ -1020,6 +1027,7 @@ function veilOf({ zone, along, lag, center, sideways, far }: { zone: number; alo
 }
 
 let playing = false
+let waveTail: { control: Element; finish: () => void } | null = null
 
 /** Whether a sweep can play here and now: not on a hidden page, not under reduced motion, and with view transitions. */
 const canSweep = () => typeof document !== 'undefined' && !document.hidden && typeof document.startViewTransition === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -1114,6 +1122,7 @@ export type SweepOptions = {
  * transitions, a hidden page, or a sweep already on the screen): `change` is not called then.
  */
 export function sweepPage({ at: point, keep, under = keep, span, above, tune, work, change, ...own }: SweepOptions): boolean {
+  if (waveTail && waveTail.control === keep) waveTail.finish()
   /** The numbers of this turn: `SWEEP`'s, with what this call brings of its own. */
   const S = { ...SWEEP, ...tune }
   const from = own.from ?? S.from

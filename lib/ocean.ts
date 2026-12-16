@@ -1,5 +1,5 @@
-import { sceneFrame, landscapes } from './landscape.ts';
-import { bubbleFragment, bubbleVertex, surfaceFragment, surfaceVertex } from './ocean-shaders.ts';
+import { sceneFrame, landscapes, rooms } from './landscape.ts';
+import { bubbleFragment, bubbleVertex, surfaceFragment, surfaceVertex, curtainVertex, curtainFragment, clothSteps } from './ocean-shaders.ts';
 
 function createProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string) {
   const program = gl.createProgram();
@@ -26,22 +26,24 @@ function createProgram(gl: WebGL2RenderingContext, vertex: string, fragment: str
     time: gl.getUniformLocation(program, 'time'),
     night: gl.getUniformLocation(program, 'night'),
     height: gl.getUniformLocation(program, 'height'),
+    room: gl.getUniformLocation(program, 'room'),
   };
 }
 
-export function mountOcean(host: HTMLElement, unavailable: () => void) {
+export function mountOcean(host: HTMLElement, unavailable: () => void, room = false) {
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl2', {
     alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'low-power',
   });
   if (!gl) return null;
-  const surface = createProgram(gl, surfaceVertex, surfaceFragment);
-  const bubbles = createProgram(gl, bubbleVertex, bubbleFragment);
+  const surface = room ? null : createProgram(gl, surfaceVertex, surfaceFragment);
+  const bubbles = room ? null : createProgram(gl, bubbleVertex, bubbleFragment);
+  const curtain = createProgram(gl, curtainVertex, curtainFragment);
+  const layers = [surface, curtain, bubbles].filter(layer => layer !== null);
   const texture = gl.createTexture();
-  if (!surface || !bubbles || !texture) {
+  if (!curtain || !texture || (!room && (!surface || !bubbles))) {
     gl.deleteTexture(texture);
-    if (surface) gl.deleteProgram(surface.program);
-    if (bubbles) gl.deleteProgram(bubbles.program);
+    for (const layer of layers) gl.deleteProgram(layer.program);
     return null;
   }
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -72,14 +74,21 @@ export function mountOcean(host: HTMLElement, unavailable: () => void) {
     next = (now - next > interval ? now : next) + interval;
     if (previous) elapsed += Math.min(.1, (now - previous) / 1000);
     previous = now;
-    gl.disable(gl.BLEND);
-    gl.useProgram(surface.program);
-    gl.uniform1f(surface.time, elapsed);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (surface) {
+      gl.disable(gl.BLEND);
+      gl.useProgram(surface.program);
+      gl.uniform1f(surface.time, elapsed);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    } else gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND);
-    gl.useProgram(bubbles.program);
-    gl.uniform1f(bubbles.time, elapsed);
-    gl.drawArrays(gl.POINTS, 0, 210);
+    gl.useProgram(curtain.program);
+    gl.uniform1f(curtain.time, elapsed);
+    gl.drawArrays(gl.TRIANGLES, 0, 6 * clothSteps ** 2);
+    if (bubbles) {
+      gl.useProgram(bubbles.program);
+      gl.uniform1f(bubbles.time, elapsed);
+      gl.drawArrays(gl.POINTS, 0, 76);
+    }
   };
 
   const resize = () => {
@@ -89,11 +98,12 @@ export function mountOcean(host: HTMLElement, unavailable: () => void) {
     if (canvas.width !== view.width) canvas.width = view.width;
     if (canvas.height !== view.height) canvas.height = view.height;
     gl.viewport(0, 0, canvas.width, canvas.height);
-    for (const layer of [surface, bubbles]) {
+    for (const layer of layers) {
       gl.useProgram(layer.program);
       gl.uniform4fv(layer.crop, view.crop);
       gl.uniform1f(layer.night, root.dataset.theme === 'dark' ? 1 : 0);
       if (layer.height) gl.uniform1f(layer.height, canvas.height);
+      if (layer.room) gl.uniform1f(layer.room, Number(room));
     }
     draw(performance.now());
   };
@@ -105,7 +115,7 @@ export function mountOcean(host: HTMLElement, unavailable: () => void) {
     const dark = root.dataset.theme === 'dark';
     const photo = new Image();
     image = photo;
-    photo.src = dark ? landscapes.dark : landscapes.light;
+    photo.src = (room ? rooms : landscapes)[dark ? 'dark' : 'light'];
     try {
       await photo.decode();
       if (image !== photo) return;
@@ -139,8 +149,7 @@ export function mountOcean(host: HTMLElement, unavailable: () => void) {
       document.removeEventListener('visibilitychange', resize);
       canvas.removeEventListener('webglcontextlost', unavailable);
       gl.deleteTexture(texture);
-      gl.deleteProgram(surface.program);
-      gl.deleteProgram(bubbles.program);
+      for (const layer of layers) gl.deleteProgram(layer.program);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
       canvas.remove();
     },

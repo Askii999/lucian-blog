@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mountOcean } from '../lib/ocean.ts';
 import { landscapeFrame } from '../lib/landscape.ts';
+import { clothSteps } from '../lib/ocean-shaders.ts';
 
 test('scene crops stay registered with CSS cover, including narrow and ultrawide screens', () => {
   const sizes = [1, 320, 390, 720, 844, 1080, 1440, 2560, 3840, 7680];
@@ -32,15 +33,22 @@ test('a late theme image cannot replace the current one or restart a stopped lan
   let changeTheme;
   let draws = 0;
   let bubbles = 0;
+  let curtains = 0;
+  let room = false;
   const gl = new Proxy({
     TRIANGLES: 4, POINTS: 0,
     getExtension() { return null; },
+    clear() { assert.ok(room); draws++; },
     texImage2D(...args) { uploads.push(args.at(-1).src); },
     drawArrays(mode, first, count) {
-      if (mode === this.TRIANGLES) {
+      if (mode === this.TRIANGLES && count === 6 * clothSteps ** 2) {
+        assert.equal(++curtains, draws);
+      } else if (mode === this.TRIANGLES) {
+        assert.ok(!room);
         assert.equal(count, 3);
         draws++;
       } else {
+        assert.ok(!room);
         assert.equal(mode, this.POINTS);
         assert.ok(count > 0);
         assert.equal(++bubbles, draws);
@@ -98,6 +106,7 @@ test('a late theme image cannot replace the current one or restart a stopped lan
   }
   assert.ok(draws >= 24 && draws <= 26);
   assert.equal(bubbles, draws);
+  assert.equal(curtains, draws);
   scene.setPaused(true);
   assert.equal(frames.size, 0);
   document.hidden = true;
@@ -112,5 +121,13 @@ test('a late theme image cannot replace the current one or restart a stopped lan
   photos[2]();
   await late;
   assert.equal(uploads.length, 1);
+  assert.equal(frames.size, 0);
+  room = true;
+  const inside = mountOcean(host, assert.fail, true);
+  photos[3]();
+  await Promise.resolve();
+  assert.match(uploads.at(-1), /seaside-room\.webp/);
+  assert.equal(curtains, bubbles + 1);
+  inside.dispose();
   assert.equal(frames.size, 0);
 });

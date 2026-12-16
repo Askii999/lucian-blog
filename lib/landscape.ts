@@ -1,8 +1,12 @@
 import type { CSSProperties } from 'react';
 
 export const landscapes = {
-  light: '/images/reading-wallpaper-light.webp?v=ocean',
-  dark: '/images/reading-wallpaper.webp?v=ocean',
+  light: '/images/reading-wallpaper-light.webp?v=summer',
+  dark: '/images/reading-wallpaper.webp?v=summer',
+};
+export const rooms = {
+  light: '/images/seaside-room-light.webp',
+  dark: '/images/seaside-room.webp',
 };
 
 export type Theme = keyof typeof landscapes;
@@ -32,14 +36,14 @@ export function sceneFrame(host: HTMLElement, image: HTMLImageElement) {
 }
 
 // Give the transition a decoded backdrop, with a short deadline on slow connections.
-export async function prepareLandscape(theme: Theme) {
+export async function prepareLandscape(theme: Theme, room = false, deadline = 450) {
   const photo = new Image();
-  photo.src = landscapes[theme];
+  photo.src = (room ? rooms : landscapes)[theme];
   let timeout: number | undefined;
   try {
     await Promise.race([
       photo.decode(),
-      new Promise<void>(resolve => { timeout = window.setTimeout(resolve, 450); }),
+      new Promise<void>(resolve => { timeout = window.setTimeout(resolve, deadline); }),
     ]);
   } catch {
     // The CSS gradient also covers browsers without image decoding support.

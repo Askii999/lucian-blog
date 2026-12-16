@@ -12,7 +12,8 @@ export function mapSurface(pixels: Uint8ClampedArray, width: number, height: num
       const contrast = (2 * pixels[i + 1] - pixels[4 * (x + width * above) + 1]
         - pixels[4 * (x + width * below) + 1]) / 510;
       const ceiling = 1 - y / height;
-      total += .003 + ceiling * (.15 * light ** 3 + 4 * Math.max(0, contrast));
+      const warmth = Math.max(0, pixels[i] - pixels[i + 2]) / 255;
+      total += .003 + ceiling * (.15 * light ** 3 + 4 * Math.max(0, contrast) + .34 * warmth * light);
       cumulative[x * height + y] = total;
     }
   }

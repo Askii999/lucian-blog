@@ -57,7 +57,7 @@ try{
  for(const marker of ['role="switch"','role="tablist"','role="tabpanel"','author-card','journal-card','journal-search','Search articles'])assert.ok(journal.includes(marker),marker);
  assert.match(journal,/<div data-glass-host="[^"]*" class="[^"]*\bauthor-card\b/);
  assert.match(journal,/<div data-glass-host="[^"]*" class="[^"]*\bjournal-card\b/);
- for(const path of ['/images/reading-wallpaper-light.webp','/images/reading-wallpaper.webp']){
+ for(const path of ['/images/reading-wallpaper-light.webp','/images/reading-wallpaper.webp','/images/seaside-room-light.webp','/images/seaside-room.webp']){
   const wallpaper=await fetch(root+path);
   assert.equal(wallpaper.status,200,path);
   assert.match(wallpaper.headers.get('content-type'),/^image\/webp\b/);
@@ -72,10 +72,18 @@ try{
  const explore=await read('/explore');for(const element of ['wire-reading','wire-markdown','wire-palette'])assert.ok(explore.includes(element),element);
  assert.equal((explore.match(/<button[^>]*class="experiment-block-art"/g) ?? []).length, 3);
  for(const element of ['swipe-carousel','gallery-stage','photo-lens'])assert.ok(!explore.includes(element),element);
- const home=await read('/');for(const marker of ['hero-journal','hero-signature','theme-switch','CC BY-NC-SA 4.0 License','get started','data-stage="idle"','Skip intro'])assert.ok(home.includes(marker),marker);
+ assert.match(about, /<section[^>]+about-prose[^>]+tabindex="0"[^>]+aria-labelledby="about-heading"/i);
+ assert.doesNotMatch(about, /信箱与索引|Mail and index/);
+ const home=await read('/');for(const marker of ['hero-journal','hero-signature','theme-switch','CC BY-NC-SA 4.0 License','opening-cue">DIVE IN','data-stage="idle"','Skip intro'])assert.ok(home.includes(marker),marker);
+ assert.match(home, /<title>Lucian(?:&#x27;|&#39;|')s Journal<\/title>/);
+ assert.doesNotMatch(home, /favicon\.svg/);
+ const greeting = home.match(/<h1\b[^>]*id="welcome-title"[^>]*>([\s\S]*?)<\/h1>/)?.[1] ?? '';
+ assert.equal((greeting.match(/<path\b/g) ?? []).length,16);
+ assert.match(greeting, /<svg class="hero-signature"/);
  assert.doesNotMatch(home,/Slide to explore|slide-confirm/);
  assert.doesNotMatch(home, /<button\b[^>]*\bautofocus\b/i);
- assert.equal((home.match(/<button[^>]*class="[^"]*\bopening-action\b/g) ?? []).length,1);
+ assert.equal((home.match(/<button[^>]*class="[^"]*\bopening-start\b/g) ?? []).length,1);
+ assert.doesNotMatch(home, /opening-action/);
  assert.match(home, /<a(?=[^>]*hero-journal)(?=[^>]*data-glass-host)(?=[^>]*href="\/blog")[^>]*>/);
  assert.doesNotMatch(journal, /<div class="opening-experience"/);
  const night = await read('/', { cookie: 'still-theme=dark' });
@@ -87,6 +95,8 @@ try{
  for(const marker of ['ascii-wake','home-recent','home-explore','locale-trigger'])assert.ok(!home.includes(marker),marker);
  const headerPages = [['/', home], ['/blog', journal], ['/explore', explore], ['/links', links], ['/about', about]];
  for (const [path, html] of headerPages) {
+  assert.doesNotMatch(html, /data-blur[=-]|class="blur-letter"/, path);
+  if (path !== '/') assert.doesNotMatch(html, /class="hero-signature"/, path);
   const nav = html.match(/<nav[^>]*aria-label="Main navigation"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
   assert.equal((nav.match(/<canvas\b/g) ?? []).length, 1, path);
   assert.equal((nav.match(/data-glass-highlight=/g) ?? []).length, 1, path);
@@ -116,7 +126,7 @@ try{
   assert.equal(response.status,200,path);
   assert.match(response.headers.get('content-type'),/^image\/webp\b/);
  }
- for(const path of ['/images/lucian-profile-cutout.png','/fonts/coral/general-sans-400.woff2','/fonts/caveat/caveat.ttf'])assert.equal((await fetch(root+path)).status,200,path);
+ for(const path of ['/images/lucian-profile-cutout.png','/fonts/coral/general-sans-400.woff2'])assert.equal((await fetch(root+path)).status,200,path);
  for(const path of ['/admin','/night-flight','/api/admin','/api/comments','/api/posts','/api/site-copy'])assert.equal((await fetch(root+path)).status,404,path);
  for(const path of ['/api/admin','/api/comments','/api/posts','/api/site-copy'])assert.equal((await fetch(root+path,{method:'POST'})).status,404,path);
  console.log('Smoke passed: Workers routes, published content, locale and category rules, Giscus, assets, RSS and sitemap.');

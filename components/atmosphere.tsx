@@ -1,7 +1,7 @@
 'use client';
 import {createContext,useContext,useEffect,useState} from 'react';
 const MotionContext = createContext({ enabled: true });
-export const HeadingReady = createContext(true);
+export const GreetingReady = createContext(true);
 export function MotionProvider({ children }: { children: React.ReactNode }) {
   const [enabled, setEnabled] = useState(true);
   useEffect(() => {
