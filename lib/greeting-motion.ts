@@ -26,9 +26,12 @@ export const strokes = [
   ['M615 480l.5-.7', 42, 0],
 ] as const;
 
+const writingSpeed = 1.3;
+
 export function writeGreeting(paths: SVGPathElement[], done: () => void) {
+  const startedAt = performance.now();
   let index = 0;
-  let start = performance.now();
+  let strokeStart = 0;
   let frame = 0;
   for (const path of paths) path.style.visibility = 'hidden';
 
@@ -40,10 +43,11 @@ export function writeGreeting(paths: SVGPathElement[], done: () => void) {
 
   function draw(now: number) {
     // Keep one clock through dropped frames, including the pauses between strokes.
-    while (index < paths.length && now >= start) {
+    const elapsed = (now - startedAt) * writingSpeed;
+    while (index < paths.length && elapsed >= strokeStart) {
       const path = paths[index];
       const [, duration, lift] = strokes[index];
-      const t = (now - start) / duration;
+      const t = (elapsed - strokeStart) / duration;
       if (t < 1) {
         // Slow down at contact and lift, keeping some forward momentum.
         const ink = t - .55 * Math.sin(2 * Math.PI * t) / (2 * Math.PI);
@@ -53,7 +57,7 @@ export function writeGreeting(paths: SVGPathElement[], done: () => void) {
         break;
       }
       reveal(path);
-      start += duration + lift;
+      strokeStart += duration + lift;
       index++;
     }
     if (index === paths.length) done();

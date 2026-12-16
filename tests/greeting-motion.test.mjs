@@ -28,10 +28,10 @@ test('the pen moves along one path at a time, lifts and catches up after dropped
   const offset = Number(paths[0].style.strokeDashoffset);
   assert.ok(offset > 0 && offset < 1);
   assert.equal(paths[1].style.visibility, 'hidden');
-  next(1110);
+  next(1090);
   assert.equal(paths[0].style.strokeDashoffset, '');
   assert.equal(paths[1].style.visibility, 'hidden');
-  next(1160);
+  next(1125);
   assert.equal(paths[1].style.visibility, '');
   assert.equal(paths[2].style.visibility, 'hidden');
   cancel();
@@ -40,11 +40,11 @@ test('the pen moves along one path at a time, lifts and catches up after dropped
   assert.ok(clean());
 
   writeGreeting(paths, finish);
-  const end = strokes.reduce((sum, [, duration, lift]) => sum + duration + lift, 1000);
-  next(end - 20);
+  // At 1.3x the last dot lands just before 2.3 seconds.
+  next(1000 + 2280);
   assert.ok(Number(paths.at(-1).style.strokeDashoffset) > 0);
   assert.equal(completed, 0);
-  next(end);
+  next(1000 + 2300);
   assert.equal(completed, 1);
   assert.ok(clean());
 });
