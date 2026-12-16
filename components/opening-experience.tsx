@@ -116,7 +116,7 @@ export function OpeningExperience({ children }: { children: ReactNode }) {
         {hydrated && (home || path === '/about') && enabled && (!active || surfaced) && (
           <Suspense fallback={null}><LivingLandscape room={!home} /></Suspense>
         )}
-        {!active && music.available && <MusicControl music={music} />}
+        {!active && <MusicControl music={music} />}
       </div>
       {active && (
         <div className="opening-experience" role="dialog" aria-modal="true" aria-label="Enter Lucian’s Journal" data-stage={stage}
@@ -138,7 +138,7 @@ export function OpeningExperience({ children }: { children: ReactNode }) {
               <span className="opening-cue">DIVE IN</span>
             </button>
           )}
-          {stage === 'idle' && music.available && (
+          {stage === 'idle' && (
             <button type="button" className="opening-skip opening-music" aria-pressed={music.enabled}
               aria-label="Play music on entry" onClick={() => music.setEnabled(!music.enabled)}>
               {music.enabled ? <Volume2 size={16} /> : <VolumeX size={16} />}

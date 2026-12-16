@@ -78,7 +78,13 @@ try{
  assert.match(home, /<title>Lucian(?:&#x27;|&#39;|')s Journal<\/title>/);
  assert.doesNotMatch(home, /favicon\.svg/);
  const greeting = home.match(/<h1\b[^>]*id="welcome-title"[^>]*>([\s\S]*?)<\/h1>/)?.[1] ?? '';
- assert.equal((greeting.match(/<path\b/g) ?? []).length,16);
+ assert.equal((greeting.match(/<path\b[^>]*pathLength="1"/gi) ?? []).length,21);
+ assert.match(home, /class="opening-skip opening-music"/);
+ assert.match(journal, /\bmusic-trigger\b/);
+ const score = await fetch(root+'/audio/just-a-little.mp3');
+ assert.equal(score.status, 200);
+ assert.match(score.headers.get('content-type'), /^audio\/mpeg\b/);
+ assert.ok((await score.arrayBuffer()).byteLength > 1000000);
  assert.match(greeting, /<svg class="hero-signature"/);
  assert.doesNotMatch(home,/Slide to explore|slide-confirm/);
  assert.doesNotMatch(home, /<button\b[^>]*\bautofocus\b/i);

@@ -33,9 +33,9 @@ The home page adds [WebGL2 surface reflections, light shafts and rising bubbles]
 
 The daylight and moonlight backgrounds are AI-generated WebP assets. The [landscape module](lib/landscape.ts) pairs each theme with its image. [SiteCard](components/site-card.tsx) adjusts tint and blur to suit the amount of text.
 
-## Local soundtrack
+## Soundtrack
 
-The preview reads the supplied SeaBed main menu track from `.local/seabed-bgm30.ogg`. Vite serves the packed track on loopback during development and preview. The audio stays out of Git and the Worker build.
+The site streams the SeaBed menu track *Just a Little* from `public/audio/just-a-little.mp3` in both preview and production. The code license does not cover this recording.
 
 Open `/?intro=1` and press **DIVE IN**. The title screen preloads *Just a Little* and playback starts on entry unless Sound is off. The speaker control also starts playback directly on any page. Volume and the entry preference are saved locally.
 
