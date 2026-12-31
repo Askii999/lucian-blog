@@ -1,16 +1,14 @@
 'use client';
 
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { Volume2, VolumeX } from 'lucide-react';
+import LivingLandscape from './living-landscape';
 import { MusicControl, useMusic } from './music';
 import { advanceOpening, gatherMs, tunnelFlightDuration, type OpeningStage } from '@/lib/opening-tunnel-motion';
 import { openingSessionKey } from '@/lib/theme-bootstrap';
 import { GreetingReady, useMotion } from './atmosphere';
 import { landscapeStyle, prepareLandscape } from '@/lib/landscape';
-
-const loadLandscape = () => import('./living-landscape').catch(() => ({ default: () => null }));
-const LivingLandscape = lazy(loadLandscape);
 
 function OpeningTunnel({ stage }: { stage: OpeningStage }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -51,6 +49,7 @@ function OpeningTunnel({ stage }: { stage: OpeningStage }) {
 export function OpeningExperience({ children }: { children: ReactNode }) {
   const path = usePathname() || '/';
   const home = path === '/';
+  const journal = path === '/blog';
   const { enabled } = useMotion();
   const [stage, setStage] = useState<OpeningStage>(() => home ? 'idle' : 'entered');
   const [hydrated, setHydrated] = useState(false);
@@ -66,7 +65,7 @@ export function OpeningExperience({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => {
     if (!active || stage !== 'gather') return;
-    void loadLandscape();
+    void import('@/lib/ocean').catch(() => {});
     const release = window.setTimeout(() => setStage(current => advanceOpening(current, 'release')), gatherMs);
     return () => window.clearTimeout(release);
   }, [active, stage]);
@@ -96,6 +95,8 @@ export function OpeningExperience({ children }: { children: ReactNode }) {
   }, [active, enabled, enter, hydrated]);
 
   useEffect(() => {
+    // The header stays mounted across routes. Replay its fade only on an actual dive.
+    if (!home) setSurfaced(false);
     if (!flying) return;
     const duration = tunnelFlightDuration * 1000;
     const reveal = window.setTimeout(() => setSurfaced(true), duration - 440);
@@ -104,7 +105,7 @@ export function OpeningExperience({ children }: { children: ReactNode }) {
       window.clearTimeout(reveal);
       window.clearTimeout(finish);
     };
-  }, [flying, enter]);
+  }, [home, flying, enter]);
 
   return (
     <>
@@ -113,8 +114,9 @@ export function OpeningExperience({ children }: { children: ReactNode }) {
         data-opening-page={active ? stage : undefined} data-surfaced={home && surfaced || undefined}
         inert={hydrated && active ? true : undefined}>
         <GreetingReady.Provider value={!active || surfaced}>{children}</GreetingReady.Provider>
-        {hydrated && (home || path === '/about') && enabled && (!active || surfaced) && (
-          <Suspense fallback={null}><LivingLandscape room={!home} /></Suspense>
+        {(!active || surfaced) && (
+          <LivingLandscape key={journal ? 'journal' : path === '/about' ? 'room' : 'ocean'}
+            room={path === '/about'} journal={journal} />
         )}
         {!active && <MusicControl music={music} />}
       </div>

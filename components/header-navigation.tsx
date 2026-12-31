@@ -2,8 +2,7 @@
 
 import Link from 'next/link';
 import { useMotion } from './atmosphere';
-import { segmentClass, SegmentLabel, segmentTrack } from './glass-controls';
-import { GlassLens } from './vendor/liquid-glass/glass-lens';
+import { NavigationLens } from './navigation-lens';
 
 const tabs = [
   { href: '/', label: 'Lucian' },
@@ -21,15 +20,15 @@ export function HeaderNavigation({ path }: { path: string }) {
   const active = /^\/(blog|posts|archives|tags)(\/|$)/.test(path) ? '/blog' : path;
 
   return (
-    <nav aria-label="Main navigation" data-glass-host="" className={segmentTrack}>
-      <GlassLens value={active} orientation="horizontal" disabled={!enabled} />
+    <nav aria-label="Main navigation" data-glass-host="" className="relative isolate inline-flex items-center gap-1 rounded-full p-1 select-none">
+      <NavigationLens value={active} disabled={!enabled} />
       {tabs.map(({ href, label }) => {
         const selected = href === active;
         return (
           <Link key={href} href={href} data-glass-option="" draggable={false}
             aria-current={selected ? (href === path ? 'page' : 'location') : undefined}
-            className={segmentClass(selected) + ' ' + optionSize}>
-            <SegmentLabel selected={selected}>{label}</SegmentLabel>
+            className={'relative inline-flex items-center justify-center rounded-full font-semibold whitespace-nowrap ' + optionSize}>
+            {label}
           </Link>
         );
       })}

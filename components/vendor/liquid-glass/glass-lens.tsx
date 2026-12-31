@@ -85,8 +85,8 @@ const visible = (c: string) => !!c && c !== 'transparent' && !/rgba\(.*,\s*0\)$/
  * Paints the container into `back` (everything beneath the lens) and the labels into `front` in
  * the selected colour. `through` is the colour a label has beneath the clear lens.
  */
-function paintOptions(
-  back: CanvasRenderingContext2D,
+export function paintOptions(
+  back: CanvasRenderingContext2D | null,
   front: CanvasRenderingContext2D,
   root: HTMLElement,
   selectedColor: string,
@@ -109,11 +109,11 @@ function paintOptions(
     const y = r.top - o.top
     if (el instanceof SVGSVGElement) {
       if (r.width < 1 || r.height < 1) return
-      drawSvg(back, el, through(st.color), x, y, r.width, r.height, redraw)
+      if (back) drawSvg(back, el, through(st.color), x, y, r.width, r.height, redraw)
       drawSvg(front, el, selectedColor, x, y, r.width, r.height, redraw)
       return
     }
-    if (st.display !== 'contents' && r.width > 1 && r.height > 1) {
+    if (back && st.display !== 'contents' && r.width > 1 && r.height > 1) {
       const radius = Math.min(parseFloat(st.borderTopLeftRadius) || 0, r.width / 2, r.height / 2)
       if (visible(st.backgroundColor)) {
         back.beginPath()
@@ -141,9 +141,10 @@ function paintOptions(
         const raw = n.textContent.trim()
         const text = st.textTransform === 'uppercase' ? raw.toLocaleUpperCase(lang) : st.textTransform === 'lowercase' ? raw.toLocaleLowerCase(lang) : raw
         for (const [ctx, color] of [
-          [back, through(st.color)],
+          [back, back ? through(st.color) : selectedColor],
           [front, selectedColor],
         ] as const) {
+          if (!ctx) continue
           ctx.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`
           ctx.letterSpacing = st.letterSpacing === 'normal' ? '0px' : st.letterSpacing
           ctx.textAlign = 'left'

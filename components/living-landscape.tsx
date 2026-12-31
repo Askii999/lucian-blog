@@ -2,42 +2,62 @@
 
 import { Pause, Play } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { mountOcean } from '@/lib/ocean';
+import type { mountOcean } from '@/lib/ocean';
+import { useMotion } from './atmosphere';
 
 const preference = 'lucian-landscape-paused';
 
-export default function LivingLandscape({ room }: { room: boolean }) {
+export default function LivingLandscape({ room, journal }: { room: boolean; journal: boolean }) {
+  const { enabled } = useMotion();
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<ReturnType<typeof mountOcean>>(null);
-  const [available, setAvailable] = useState(true);
-  const [paused, setPaused] = useState(() => {
-    try { return localStorage.getItem(preference) === '1'; } catch { return false; }
-  });
+  const [fallback, setFallback] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [started, setStarted] = useState(false);
 
   useEffect(() => {
-    if (!available || !host.current) return;
-    const ocean = mountOcean(host.current, () => setAvailable(false), room);
-    scene.current = ocean;
-    if (!ocean) setAvailable(false);
+    // Journal starts still on each visit. Its own play button never changes the other pages.
+    let play = enabled && !journal;
+    try { play = play && localStorage.getItem(preference) !== '1'; } catch {}
+    setPlaying(play);
+  }, [enabled, journal]);
+
+  useEffect(() => {
+    if (playing) setStarted(true);
+    scene.current?.setPaused(!playing);
+  }, [playing]);
+
+  useEffect(() => {
+    if (!started || fallback) return;
+    let disposed = false;
+    const unavailable = () => { if (!disposed) setFallback(true); };
+    void import('@/lib/ocean').then(({ mountOcean }) => {
+      if (disposed || !host.current) return;
+      scene.current = mountOcean(host.current, unavailable, room);
+      if (!scene.current) unavailable();
+      else scene.current.setPaused(host.current.dataset.paused === 'true');
+    }).catch(unavailable);
     return () => {
-      ocean?.dispose();
+      disposed = true;
+      scene.current?.dispose();
       scene.current = null;
     };
-  }, [available, room]);
+  }, [started, fallback, room]);
 
-  useEffect(() => { scene.current?.setPaused(paused); }, [paused, room]);
-
-  if (!available) return null;
-  const label = (paused ? 'Play' : 'Pause') + (room ? ' curtain animation' : ' ocean animation');
+  const animation = fallback ? 'background light' : room ? 'curtain' : 'ocean';
+  const label = (playing ? 'Pause ' : 'Play ') + animation + ' animation';
   return (
     <>
-      <div ref={host} className="ocean-light" aria-hidden="true" data-glass-skip="" />
+      <div ref={host} className="ocean-light" aria-hidden="true" data-glass-skip=""
+        data-paused={!playing} data-fallback={fallback || undefined} />
       <button type="button" className="landscape-toggle" aria-label={label} title={label}
         onClick={() => {
-          setPaused(!paused);
-          try { localStorage.setItem(preference, paused ? '0' : '1'); } catch {}
+          setPlaying(!playing);
+          if (!journal && enabled) {
+            try { localStorage.setItem(preference, playing ? '1' : '0'); } catch {}
+          }
         }}>
-        {paused ? <Play size={15} /> : <Pause size={15} />}
+        {playing ? <Pause size={15} /> : <Play size={15} />}
       </button>
     </>
   );

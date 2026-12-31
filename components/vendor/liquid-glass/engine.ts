@@ -113,6 +113,8 @@ export type GlassLens = {
     blurEdge: number
     /** 1 = frosted (flat `color`), 0 = perfectly clear. */
     frost: number
+    /** A raised tab magnifies and bends the selected ink independently of its backdrop. */
+    tab?: { lift: number; size: number }
     /** Frosted blur of the backdrop: a gaussian deviation in CSS px, like CSS `blur()`. 0 or omitted = sharp. */
     blur?: number
     /** How much of the frost shows over the sharp bend (0–1, default 1). */
@@ -935,6 +937,7 @@ void main() {
 const FRAGMENT = `#version 300 es
 precision highp float;
 uniform vec2 uSize, uCenter, uHalf, uLightDir;
+uniform vec2 uTab;
 uniform float uUnit, uDevicePx, uRadius, uBevel, uBodyX, uBand, uFieldRadius;
 // The body's four corners, where they differ (GlassLens.corners): top left, top right, bottom
 // right, bottom left. uCorners is their radius, uFieldCorners the radius the bend follows at each
@@ -1009,6 +1012,26 @@ vec2 toUv(vec2 d) {
 vec3 backdrop(vec2 st, float lod) {
   vec4 c = textureLod(uBack, st, max(lod - uBackSkip, 0.0));
   return c.rgb + (1.0 - c.a) * uSurface;
+}
+// Liquid Glass UI v4 tabLens (MIT, see glass-tab-bar-motion.ts). Use the shared
+// capsule normal and distance, measured here in CSS pixels. Only the ink zooms.
+float tabProfile(float within, float band) {
+  float t = clamp(within / max(band, 1e-4), 0.0, 1.0);
+  return 1.0 - sqrt(t * (2.0 - t));
+}
+vec3 tabLens(vec2 p, vec2 n, float within) {
+  float size = 2.0 * min(uHalf.x, uHalf.y) / uCssPx;
+  float inner = min(60.0, 0.15 * size) * uTab.x * tabProfile(within, min(0.1 * size, 20.0) * uTab.x);
+  // A compact text-only track has less glass above and below its labels
+  // than the icon-and-caption bar. Keep the rim from swallowing edge letters.
+  float below = 3.0 * uTab.y * tabProfile(within + inner, 28.0);
+  vec3 ground = backdrop(toUv(uCenter + p + n * uCssPx * (below * uTab.x - inner)), 0.0);
+  float material = 0.2 * size * uTab.x * tabProfile(within, 0.16 * size);
+  float content = 17.5 * uTab.x * tabProfile(within + material, 11.2);
+  vec2 ink = (p - n * uCssPx * (material + content) * 0.45) / (1.0 + uMag);
+  vec4 label = textureLod(uFront, toUv(uCenter + ink), 0.0);
+  label *= smoothstep(0.08, 0.92, label.a) / max(label.a, 1e-4);
+  return label.rgb + ground * (1.0 - label.a);
 }
 // What surrounds the glass (GlassLens.reflection), at a point of the canvas in design units and
 // blurred over spread. Where the picture is empty, or there is none, it is the surface colour.
@@ -1389,7 +1412,9 @@ void main() {
   vec2 dir = normalize(vec2(shape(local + vec2(e, 0.0)) - dist, shape(local + vec2(0.0, e)) - dist) + 1e-6);
 
   vec3 glass;
-  if (uTextured > 0.5 && uBezel.x > 0.0) {
+  if (uTab.x > 0.0) {
+    glass = tabLens(local, dir, -dist / uCssPx);
+  } else if (uTextured > 0.5 && uBezel.x > 0.0) {
     // Bezel bend (Glisse's optics, MIT). uBezel: the bevel's width, the pull at the very edge
     // (design units), the zoom, and how far apart the colours are read along the pull.
     // The way in from the rim turns smoothly round each corner: that of a shape whose corners
@@ -1665,6 +1690,7 @@ function createEngine(): GlassEngine | null {
   const glCanvas = document.createElement('canvas')
   const gl = glCanvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false })
   if (!gl) return null
+  const parallel = gl.getExtension('KHR_parallel_shader_compile')
   const compile = (type: number, src: string) => {
     const s = gl.createShader(type)
     if (!s) return null
@@ -1678,17 +1704,11 @@ function createEngine(): GlassEngine | null {
   if (!vs || !fs || !program) return null
   gl.attachShader(program, vs)
   gl.attachShader(program, fs)
+  const attr = 0
+  gl.bindAttribLocation(program, attr, 'a')
   gl.linkProgram(program)
-  // A shader's own status is asked for only when linking fails: every such question waits for
-  // the GPU, and a program that linked has answered it.
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    for (const s of [vs, fs]) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn('[liquid-glass] shader failed to compile', gl.getShaderInfoLog(s))
-    return null
-  }
-  gl.useProgram(program)
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
-  const attr = gl.getAttribLocation(program, 'a')
   gl.enableVertexAttribArray(attr)
   gl.vertexAttribPointer(attr, 2, gl.FLOAT, false, 0, 0)
 
@@ -1986,9 +2006,6 @@ function createEngine(): GlassEngine | null {
   const POINTER_NEAR = { reach: 48, after: 600 }
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
-  gl.uniform1i(gl.getUniformLocation(program, 'uBack'), 0)
-  gl.uniform1i(gl.getUniformLocation(program, 'uFront'), 1)
-  gl.uniform1i(gl.getUniformLocation(program, 'uAround'), 2)
   /**
    * The frost's own pass. Frost is 32 readings of the page for every pixel of the glass, most of
    * what the GPU does for a frosted card. From `area` device px of glass up, and where the frost
@@ -2001,8 +2018,8 @@ function createEngine(): GlassEngine | null {
    * frosts by a different amount at every point, and keeps the one pass too.
    */
   const FROST_PASS = { area: 150_000, sigma: 5, texel: 2.5, most: 3 }
-  gl.uniform1i(gl.getUniformLocation(program, 'uFrostPic'), 3)
-  const frostPassAt = gl.getUniformLocation(program, 'uFrostPass')
+  let linked = false
+  let frostPassAt: WebGLUniformLocation | null = null
   /** What uFrostPass.x holds now. */
   let frostPassHeld = 0
   const frostPic = { tex: null as WebGLTexture | null, fbo: null as WebGLFramebuffer | null, w: 0, h: 0, broken: false }
@@ -2830,6 +2847,7 @@ function createEngine(): GlassEngine | null {
     // Blur level follows screen density (reference: 2.27 device px per design unit).
     set('uBlurShift', Math.log2(Math.max((unit * dpr) / 2.27, 1e-3)))
     set('uFrost', r?.frost ?? 0)
+    set('uTab', r?.tab?.lift ?? 0, r?.tab?.size ?? 0)
     set('uBackSkip', skip)
     set('uFrostBlur', Math.max(0, r?.blur ?? 0) / unit)
     set('uFrostMix', clamp(r?.blurMix ?? 1))
@@ -3089,6 +3107,27 @@ function createEngine(): GlassEngine | null {
     busy = ranLast || running
     // Motion from outside the engine first: the glass it moves is measured and drawn after it, on this frame.
     if (stepDrivers(dt)) running = busy = true
+    // Querying link status or uniform locations too early blocks the main thread
+    // on a cold GPU. Keep the DOM springs running while the program compiles.
+    if (!linked) {
+      if (parallel && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) {
+        wake()
+        return
+      }
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        console.warn('[liquid-glass] shader link failed', gl.getProgramInfoLog(program))
+        loseContext()
+        engine = null
+        return
+      }
+      gl.useProgram(program)
+      gl.uniform1i(gl.getUniformLocation(program, 'uBack'), 0)
+      gl.uniform1i(gl.getUniformLocation(program, 'uFront'), 1)
+      gl.uniform1i(gl.getUniformLocation(program, 'uAround'), 2)
+      gl.uniform1i(gl.getUniformLocation(program, 'uFrostPic'), 3)
+      frostPassAt = gl.getUniformLocation(program, 'uFrostPass')
+      linked = true
+    }
     // Buttons melt into each other (COHESION): they are drawn after the rest, once every one has
     // been measured, so each melts into the others as they are on this frame.
     const melting = COHESION.on
@@ -3468,7 +3507,7 @@ function createEngine(): GlassEngine | null {
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', invalidateAll)
   // A radial bend scales with the viewport.
   window.addEventListener('resize', invalidateAll, { passive: true })
-  glCanvas.addEventListener('webglcontextlost', () => {
+  const loseContext = () => {
     dead = true
     for (const v of views) {
       v.lost()
@@ -3484,7 +3523,8 @@ function createEngine(): GlassEngine | null {
     pulls.clear()
     startCoast()
     engine = undefined
-  })
+  }
+  glCanvas.addEventListener('webglcontextlost', loseContext)
 
   return {
     add: (v) => {

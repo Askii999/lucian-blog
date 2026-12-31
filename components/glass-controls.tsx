@@ -26,11 +26,10 @@ export function GlassLink({ href, children, className = '' }: {
   );
 }
 
-// The header is a group of links. Journal categories control a tab panel.
-// Both share the same track, resting highlight and traveling label colors.
-export const segmentTrack = 'relative isolate inline-flex items-center gap-1 rounded-full bg-black/[0.05] p-1 dark:bg-white/[0.08]';
+// Journal categories switch panels independently of the header's navigation links.
+const segmentTrack = 'relative isolate inline-flex items-center gap-1 rounded-full bg-black/[0.05] p-1 dark:bg-white/[0.08]';
 
-export function segmentClass(selected: boolean) {
+function segmentClass(selected: boolean) {
   const color = selected
     ? 'text-neutral-900 dark:text-white [[data-glass-traveling]_&]:text-neutral-500 dark:[[data-glass-traveling]_&]:text-neutral-400'
     : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white';
@@ -38,7 +37,7 @@ export function segmentClass(selected: boolean) {
     'transition-colors duration-200 outline-none [[data-glass-moving]_&]:transition-none focus-visible:ring-2 focus-visible:ring-[#3291FF] ' + color;
 }
 
-export function SegmentLabel({ selected, children }: { selected: boolean; children: ReactNode }) {
+function SegmentLabel({ selected, children }: { selected: boolean; children: ReactNode }) {
   return (
     <>
       {selected && <span aria-hidden data-glass-highlight=""

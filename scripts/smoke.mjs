@@ -19,6 +19,7 @@ try{
   assert.ok(html.includes('data-wallpaper="' + (path === '/' ? 'home' : 'reading') + '"'), path);
   for (const image of ['reading-wallpaper-light.webp', 'reading-wallpaper.webp']) assert.ok(html.includes(image), path);
   assert.match(html, /<button(?=[^>]*role="switch")(?=[^>]*data-glass-host)(?=[^>]*aria-label="Dark appearance")[^>]*>/);
+  if (path !== '/') assert.ok(html.includes('class="landscape-toggle"'), path);
   assert.ok(!html.includes('filing-placeholder'), path);
  }
  const allPosts=loadPosts(resolve(cwd,'content'),true);
@@ -67,7 +68,11 @@ try{
  const links=await read('/links');for(const friend of friends){assert.ok(links.includes(friend.avatar));if(friend.avatar.startsWith('/'))assert.equal((await fetch(root+friend.avatar)).status,200);}
  assert.equal((links.match(/<a class="neighbour-main"/g)||[]).length,friends.length);
  for(const marker of ['action-node','node-trigger','node-email','node-web'])assert.ok(!links.includes(marker),marker);
- const about=await read('/about');assert.match(about,/<div data-glass-host="[^"]*" class="[^"]*\babout-writing\b/);assert.match(about,/<section class="about-prose" lang="zh-CN"/);
+ const about = await read('/about');
+ assert.match(about, /<div data-glass-host="[^"]*" class="[^"]*\babout-writing\b/);
+ assert.match(about, /<section class="about-prose" lang="zh-CN"/);
+ assert.doesNotMatch(about, /wall-board|board-paper|<dialog id="about-reader"/);
+ assert.ok(journal.includes('aria-label="Play ocean animation"'));
  for(const language of ['en','zh-Hant','zh'])assert.ok((await read('/about',{cookie:'still-language='+language})).includes('<html data-theme="light" lang="en-US"'));
  const explore=await read('/explore');for(const element of ['wire-reading','wire-markdown','wire-palette'])assert.ok(explore.includes(element),element);
  assert.equal((explore.match(/<button[^>]*class="experiment-block-art"/g) ?? []).length, 3);
