@@ -42,5 +42,5 @@ Append your entry to [`content/friends.json`](content/friends.json) and open a p
 
 - **Code**: MIT License. See [LICENSE](LICENSE).
 - **Writing**: CC BY-NC-SA 4.0.
-- **UI**: Glass controls are adapted from [Liquid Glass UI](https://liquidglass.onemorethink.dev/) (MIT). The header uses the [v4 Tab Bar springs and lens optics](https://github.com/bilalgursen/liquid-glass/tree/64e81488d06060c6e5d3a4625a25d8fcf31afc0b/src/components/liquid-glass) with native links. The [motion module](components/vendor/liquid-glass/glass-tab-bar-motion.ts) includes the upstream MIT notices.
+- **UI**: Glass controls are adapted from [Liquid Glass UI](https://liquidglass.onemorethink.dev/) (MIT). 
 - **Media**: Daylight and moonlight backgrounds are AI-generated WebP assets. The background track *Just a Little* (`public/audio/just-a-little.mp3`) is from the visual novel *SeaBed* and is **not** covered by this repository's MIT license.
